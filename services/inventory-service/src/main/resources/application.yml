@@ -1,0 +1,64 @@
+server:
+  port: 8083
+
+spring:
+  application:
+    name: inventory-service
+  # Database per service. Overridden in Docker Compose via SPRING_DATASOURCE_URL.
+  datasource:
+    url: jdbc:postgresql://localhost:5435/inventory
+    username: shop
+    password: shop
+  jpa:
+    hibernate:
+      ddl-auto: update        # demo only – use Flyway/Liquibase in production
+    open-in-view: false
+  mvc:
+    problemdetails:
+      enabled: true
+  kafka:
+    bootstrap-servers: localhost:29092   # SPRING_KAFKA_BOOTSTRAP_SERVERS in Docker Compose
+    producer:
+      value-serializer: org.springframework.kafka.support.serializer.JacksonJsonSerializer
+      acks: all
+      properties:
+        enable.idempotence: true
+    consumer:
+      group-id: inventory-service
+      auto-offset-reset: earliest
+      key-deserializer: org.apache.kafka.common.serialization.StringDeserializer
+      # ErrorHandlingDeserializer turns undeserializable messages into errors the DefaultErrorHandler
+      # dead-letters, instead of crashing the consumer in a loop
+      value-deserializer: org.springframework.kafka.support.serializer.ErrorHandlingDeserializer
+      properties:
+        spring.deserializer.value.delegate.class: org.springframework.kafka.support.serializer.JacksonJsonDeserializer
+        # The producer adds a type header (fully qualified class name); only contract classes are accepted
+        spring.json.trusted.packages: com.example.platform.events.catalog,com.example.platform.events.orders,com.example.platform.events.inventory
+  modulith:
+    events:
+      externalization:
+        enabled: true
+      # Resubmit event publications that were not completed (e.g. Kafka was unreachable) on restart
+      republish-outstanding-events-on-restart: true
+
+shop:
+  kafka:
+    partitions: 3
+    replicas: 1
+
+springdoc:
+  swagger-ui:
+    path: /swagger-ui.html
+    operations-sorter: method
+  paths-to-match: /api/**
+  override-with-generic-response: false
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info
+  endpoint:
+    health:
+      probes:
+        enabled: true

@@ -1,0 +1,53 @@
+server:
+  port: 8081
+
+spring:
+  application:
+    name: catalog-service
+  # Database per service. Overridden in Docker Compose via SPRING_DATASOURCE_URL.
+  datasource:
+    url: jdbc:postgresql://localhost:5433/catalog
+    username: shop
+    password: shop
+  jpa:
+    hibernate:
+      ddl-auto: update        # demo only – use Flyway/Liquibase in production
+    open-in-view: false
+  mvc:
+    problemdetails:
+      enabled: true
+  kafka:
+    bootstrap-servers: localhost:29092   # SPRING_KAFKA_BOOTSTRAP_SERVERS in Docker Compose
+    producer:
+      value-serializer: org.springframework.kafka.support.serializer.JacksonJsonSerializer
+      acks: all
+      properties:
+        enable.idempotence: true
+  modulith:
+    events:
+      externalization:
+        enabled: true
+      # Resubmit event publications that were not completed (e.g. Kafka was unreachable) on restart
+      republish-outstanding-events-on-restart: true
+
+shop:
+  kafka:
+    partitions: 3
+    replicas: 1
+
+springdoc:
+  swagger-ui:
+    path: /swagger-ui.html
+    operations-sorter: method
+  paths-to-match: /api/**
+  override-with-generic-response: false
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info
+  endpoint:
+    health:
+      probes:
+        enabled: true

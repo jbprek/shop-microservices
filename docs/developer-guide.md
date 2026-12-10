@@ -1,0 +1,70 @@
+# Developer guide
+
+## Rules cheat sheet
+
+1. A service owns its **database** and its **topic**. Never read another service's data – consume its events.
+2. Talk to other services **only through events** in `shop-event-contracts`.
+3. The **core** (domain, application) never imports Kafka, JPA, Spring Web or Swagger. Application services publish
+   with `ApplicationEventPublisher`; adapters do the rest.
+4. **Every consumer is idempotent**: call `inbox.firstDelivery(event)` inside the listener's transaction.
+5. **Tolerant reader**: every `@KafkaListener` class has a `@KafkaHandler(isDefault = true)` method.
+6. **Evolve contracts additively** (see [messaging.md](messaging.md#contract-evolution-rules)).
+7. Primary ports and web/messaging adapters use **DTOs only**.
+8. Reference other aggregates **by id**.
+
+## Recipes
+
+### Publish a new event from a service
+
+1. Add a record to `platform/shop-event-contracts` in the owning service's package, implementing
+   `IntegrationEvent` (with `eventId`, `occurredAt`, a static `of(...)` factory and `partitionKey()` returning the
+   aggregate id). Add it to `ContractSerializationTests.events()`.
+2. Record it in the aggregate method that causes it (`domainEvents.add(...)`).
+3. Nothing else: the application service already publishes pulled events; the service's
+   `KafkaEventPublicationConfiguration` routes every `IntegrationEvent` to its topic.
+4. Assert it in the service's integration test with `TopicProbe.awaitEvent(NewEvent.class, id)`.
+
+### React to another service's event
+
+1. Add a `@KafkaHandler @Transactional public void on(TheEvent event)` method to the listener class for that topic
+   in `adapter/in/messaging` (or create a new listener class with its own `id` and the service's `groupId`).
+2. Guard it: `if (inbox.firstDelivery(event)) { … }`.
+3. Translate the event into a **primary port** call. Add the port method and implement it in an application
+   service. No business logic in the listener.
+4. If it is a new topic for this service, add its dead-letter topic bean to `KafkaConsumerConfiguration`.
+5. Test it by publishing the event with `KafkaTemplate` in the integration test and awaiting the effect.
+
+### Add a REST endpoint
+
+Same as before the split – controller in `adapter/in/web`, `@Operation`/`@ApiErrorResponses.*` annotations, request
+records with `@Schema`, response = `port.in` view record. See ADR-0010.
+
+### Add a new service
+
+1. Copy a service directory, rename package (`com.example.shop.<name>`), artifactId, port, database.
+2. Add it to the root `pom.xml` `<modules>`, `docker-compose.yml` (service + its own Postgres), and `Topics`.
+3. Keep `ArchitectureTests` and `TopicProbe` as they are – they work for any service.
+
+## Testing strategy
+
+| Level | Where | What |
+|---|---|---|
+| Domain unit tests | `*/domain/*Test` | invariants, state machines, allocation – no Spring, milliseconds |
+| Contract test | `ContractSerializationTests` | every event round-trips through JSON |
+| Architecture | `ArchitectureTests` (each service) | hexagonal, DDD, framework-free domain, Kafka/OpenAPI confinement |
+| Service integration | `*ServiceIntegrationTests` | `@SpringBootTest` + `@EmbeddedKafka` + H2: REST in, events out; other services simulated by publishing their events |
+| System | `scripts/smoke-test.sh` | the real thing via Docker Compose |
+
+Each service is tested **alone** – the other services are represented only by their events. That is what makes them
+independently deployable.
+
+## Troubleshooting
+
+| Symptom | Likely cause | Check |
+|---|---|---|
+| Order stays `PLACED` | inventory-service down, or the `OrderPlaced` never left orders | inventory logs; `event_publication` rows with `completion_date IS NULL` in orders-db |
+| `Unknown product` when ordering a new product | product replica not yet updated (eventual consistency) or orders not consuming | retry after a moment; consumer group lag of `orders-service` in Kafka UI |
+| Records in `…-dlt` | listener failed 3× | DLT headers carry the exception; fix and replay |
+| `The class '…' is not in the trusted packages` | event class outside the contract packages | add the package to `spring.json.trusted.packages` |
+| `IllegalTransactionStateException` from `IdempotentConsumer` | listener method missing `@Transactional` | annotate the `@KafkaHandler` method |
+| Services start before topics exist | normal on first start | listeners retry until the owner created the topic |

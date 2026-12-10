@@ -1,0 +1,116 @@
+# Full system: Kafka (KRaft), one Postgres per service, three services, optional Kafka UI.
+#
+#   docker compose up --build -d            # start
+#   ./scripts/smoke-test.sh                 # walk through the whole flow
+#   docker compose --profile tools up -d    # additionally start Kafka UI on http://localhost:8090
+#   docker compose down -v                  # stop and delete data
+
+x-service-env: &service-env
+  SPRING_KAFKA_BOOTSTRAP_SERVERS: kafka:9092
+  SPRING_DATASOURCE_USERNAME: shop
+  SPRING_DATASOURCE_PASSWORD: shop
+
+x-postgres: &postgres
+  image: postgres:17-alpine
+  environment: &postgres-env
+    POSTGRES_USER: shop
+    POSTGRES_PASSWORD: shop
+  healthcheck:
+    test: ["CMD-SHELL", "pg_isready -U shop"]
+    interval: 5s
+    timeout: 3s
+    retries: 10
+
+services:
+
+  kafka:
+    image: apache/kafka:4.1.0
+    ports:
+      - "29092:29092"   # for services/tools running on the host
+    environment:
+      KAFKA_NODE_ID: 1
+      KAFKA_PROCESS_ROLES: broker,controller
+      KAFKA_LISTENERS: PLAINTEXT://:9092,CONTROLLER://:9093,EXTERNAL://:29092
+      KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://kafka:9092,EXTERNAL://localhost:29092
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: CONTROLLER:PLAINTEXT,PLAINTEXT:PLAINTEXT,EXTERNAL:PLAINTEXT
+      KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER
+      KAFKA_INTER_BROKER_LISTENER_NAME: PLAINTEXT
+      KAFKA_CONTROLLER_QUORUM_VOTERS: 1@kafka:9093
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: 1
+      KAFKA_GROUP_INITIAL_REBALANCE_DELAY_MS: 0
+      # Topics are created by the services (NewTopic beans) with explicit partition counts
+      KAFKA_AUTO_CREATE_TOPICS_ENABLE: "false"
+    healthcheck:
+      test: ["CMD-SHELL", "/opt/kafka/bin/kafka-broker-api-versions.sh --bootstrap-server localhost:9092 > /dev/null 2>&1"]
+      interval: 5s
+      timeout: 10s
+      retries: 20
+
+  catalog-db:
+    <<: *postgres
+    environment:
+      <<: *postgres-env
+      POSTGRES_DB: catalog
+    ports: ["5433:5432"]
+
+  orders-db:
+    <<: *postgres
+    environment:
+      <<: *postgres-env
+      POSTGRES_DB: orders
+    ports: ["5434:5432"]
+
+  inventory-db:
+    <<: *postgres
+    environment:
+      <<: *postgres-env
+      POSTGRES_DB: inventory
+    ports: ["5435:5432"]
+
+  catalog-service:
+    build:
+      context: .
+      args: { SERVICE: catalog-service }
+    ports: ["8081:8081"]
+    environment:
+      <<: *service-env
+      SPRING_DATASOURCE_URL: jdbc:postgresql://catalog-db:5432/catalog
+    depends_on:
+      kafka: { condition: service_healthy }
+      catalog-db: { condition: service_healthy }
+
+  orders-service:
+    build:
+      context: .
+      args: { SERVICE: orders-service }
+    ports: ["8082:8082"]
+    environment:
+      <<: *service-env
+      SPRING_DATASOURCE_URL: jdbc:postgresql://orders-db:5432/orders
+    depends_on:
+      kafka: { condition: service_healthy }
+      orders-db: { condition: service_healthy }
+
+  inventory-service:
+    build:
+      context: .
+      args: { SERVICE: inventory-service }
+    ports: ["8083:8083"]
+    environment:
+      <<: *service-env
+      SPRING_DATASOURCE_URL: jdbc:postgresql://inventory-db:5432/inventory
+    depends_on:
+      kafka: { condition: service_healthy }
+      inventory-db: { condition: service_healthy }
+
+  kafka-ui:
+    image: kafbat/kafka-ui:latest
+    profiles: ["tools"]
+    ports: ["8090:8080"]
+    environment:
+      KAFKA_CLUSTERS_0_NAME: shop
+      KAFKA_CLUSTERS_0_BOOTSTRAPSERVERS: kafka:9092
+    depends_on:
+      kafka: { condition: service_healthy }

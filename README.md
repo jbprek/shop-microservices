@@ -1,0 +1,140 @@
+# Shop Microservices
+
+The [DDD modular monolith](docs/migration-from-modular-monolith.md) (products, orders, inventory) split into
+**three independently deployable services** that collaborate only through **Kafka events**.
+
+| Concern | Technology |
+|---|---|
+| Services | Spring Boot 4.1, Java 21, one PostgreSQL database per service |
+| Architecture inside each service | Hexagonal (ports & adapters) + DDD, expressed and verified with **jMolecules 2025.0** |
+| Reliable publishing | **Spring Modulith 2.1** Event Publication Registry = transactional outbox, externalized to **Kafka** |
+| Reliable consuming | Idempotent consumer (inbox table), retries + per-service dead-letter topics |
+| Cross-service workflow | Choreographed **saga** for stock reservation |
+| Contracts | `shop-event-contracts` library (Published Language), JSON on the wire |
+| API docs | springdoc-openapi 3.1 (Swagger UI per service) |
+| Runtime | Docker Compose (Kafka in KRaft mode, 3× Postgres, optional Kafka UI) |
+
+```mermaid
+flowchart LR
+    client((Client))
+    subgraph catalog-service
+      C[Catalog API] --- CDB[(catalog db)]
+    end
+    subgraph orders-service
+      O[Orders API] --- ODB[(orders db<br/>+ product replica)]
+    end
+    subgraph inventory-service
+      I[Inventory API] --- IDB[(inventory db)]
+    end
+    K{{Kafka}}
+    client --> C & O & I
+    C -- "shop.catalog.products.v1" --> K
+    O -- "shop.orders.orders.v1" --> K
+    I -- "shop.inventory.reservations.v1" --> K
+    K -- product events --> O
+    K -- ProductRegistered --> I
+    K -- OrderPlaced / OrderCancelled --> I
+    K -- StockReserved / StockReservationFailed --> O
+```
+
+No service calls another over HTTP. Each owns its data and its topic, and keeps working while the others are down.
+
+---
+
+## Quick start
+
+Requirements: Docker (with Compose). JDK 21 + Maven 3.9 only if you want to build/test on the host.
+
+```bash
+docker compose up --build -d      # builds the 3 images inside Docker and starts everything
+./scripts/smoke-test.sh           # walks through the whole flow (needs curl + jq)
+docker compose --profile tools up -d   # optional: Kafka UI on http://localhost:8090
+docker compose down -v            # stop and remove data
+```
+
+| Service | API | Swagger UI | Database (host port) |
+|---|---|---|---|
+| catalog-service | http://localhost:8081/api/products | http://localhost:8081/swagger-ui.html | 5433 |
+| orders-service | http://localhost:8082/api/orders | http://localhost:8082/swagger-ui.html | 5434 |
+| inventory-service | http://localhost:8083/api/inventory | http://localhost:8083/swagger-ui.html | 5435 |
+| Kafka | `localhost:29092` | | |
+
+Build and test on the host:
+
+```bash
+mvn verify                                   # all modules: unit, architecture, embedded-Kafka integration tests
+mvn -pl services/orders-service -am verify   # one service plus the libraries it needs
+```
+
+Run a single service from the IDE against the Compose infrastructure:
+`docker compose up -d kafka orders-db`, then start `OrdersServiceApplication` (defaults point to `localhost`).
+
+---
+
+## The order flow (saga)
+
+```mermaid
+sequenceDiagram
+    participant C as Client
+    participant O as orders-service
+    participant K as Kafka
+    participant I as inventory-service
+    C->>O: POST /api/orders
+    O->>O: Order PLACED + OrderPlaced in outbox (1 DB tx)
+    O-->>C: 201 {status: PLACED}
+    O->>K: OrderPlaced (after commit)
+    K->>I: OrderPlaced
+    I->>I: reserve all lines or none + reply in outbox (1 DB tx)
+    I->>K: StockReserved | StockReservationFailed
+    K->>O: reply
+    O->>O: CONFIRMED | REJECTED + event in outbox
+    C->>O: GET /api/orders/{id} → CONFIRMED
+```
+
+Cancelling a `PLACED` or `CONFIRMED` order publishes `OrderCancelled`; inventory releases the reservation.
+
+---
+
+## Repository layout
+
+```
+shop-microservices/
+├── pom.xml                         reactor + version alignment (Boot, Modulith, jMolecules, springdoc)
+├── platform/
+│   ├── shop-shared-kernel/         Money, DomainException, ResourceNotFoundException
+│   └── shop-event-contracts/       integration events (records) + topic names
+├── services/
+│   ├── catalog-service/            com.example.shop.catalog.{domain,application,port,adapter}
+│   ├── orders-service/             … + product replica, saga replies
+│   └── inventory-service/          … + StockAllocation domain service
+├── Dockerfile                      one multi-stage Dockerfile, SERVICE build arg
+├── docker-compose.yml
+├── scripts/smoke-test.sh
+└── docs/
+```
+
+Inside every service (identical shape):
+
+```
+adapter/in/web/          @PrimaryAdapter   REST controllers, OpenAPI, error handling
+adapter/in/messaging/    @PrimaryAdapter   @KafkaListener → primary ports, inbox, DLT config
+port/in/                 @PrimaryPort      use-case interfaces + DTOs
+application/             @Application      application services (transactions, publish events)
+domain/                  @Application      aggregates, value objects, domain services
+port/out/                @SecondaryPort    repositories, replica storage
+adapter/out/persistence/ @SecondaryAdapter JPA
+adapter/out/messaging/   @SecondaryAdapter outbox → Kafka routing, topic creation
+```
+
+---
+
+## Documentation
+
+| Document | Content |
+|---|---|
+| [docs/architecture.md](docs/architecture.md) | Service landscape, context map, hexagon per service, consistency model, failure scenarios |
+| [docs/messaging.md](docs/messaging.md) | Topics, event catalogue, outbox → Kafka, inbox, ordering, dead letters, contract evolution |
+| [docs/domain-model.md](docs/domain-model.md) | Ubiquitous language, aggregates, invariants, state machines |
+| [docs/developer-guide.md](docs/developer-guide.md) | Recipes (new event, new consumer, new service), testing, troubleshooting |
+| [docs/migration-from-modular-monolith.md](docs/migration-from-modular-monolith.md) | What changed and why, mapping monolith → services |
+| [docs/adr/](docs/adr) | Architecture Decision Records |
