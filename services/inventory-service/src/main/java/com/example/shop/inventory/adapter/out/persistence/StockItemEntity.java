@@ -40,17 +40,18 @@ class StockItemEntity {
 
 	protected StockItemEntity() {}
 
-	StockItemEntity(UUID productId) {
+	public StockItemEntity(UUID productId) {
 		this.productId = productId;
 	}
 
-	UUID getProductId() { return productId; }
-	int getOnHand() { return onHand; }
-	Map<UUID, Integer> getReservations() { return reservations; }
+	public UUID getProductId() { return productId; }
+	public int getOnHand() { return onHand; }
+	public Map<UUID, Integer> getReservations() { return reservations; }
 
-	void setOnHand(int onHand) { this.onHand = onHand; }
+	public void setOnHand(int onHand) { this.onHand = onHand; }
 
-	void replaceReservations(Map<UUID, Integer> reservations) {
+	/** Replaces the reservations in place: the collection stays the one Hibernate tracks. */
+	public void setReservations(Map<UUID, Integer> reservations) {
 		this.reservations.clear();
 		this.reservations.putAll(reservations);
 	}

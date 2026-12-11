@@ -23,7 +23,7 @@ class ProductTest {
 	@Test
 	void registeringRecordsEventWithFullState() {
 
-		assertThat(product.sku().value()).isEqualTo("MUG-001");
+		assertThat(product.getSku().value()).isEqualTo("MUG-001");
 		assertThat(product.pullDomainEvents()).singleElement()
 				.isInstanceOfSatisfying(ProductRegistered.class, event -> {
 					assertThat(event.productId()).isEqualTo(product.getId().value());

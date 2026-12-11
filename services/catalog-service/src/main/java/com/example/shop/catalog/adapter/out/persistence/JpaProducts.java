@@ -7,10 +7,8 @@ import org.springframework.stereotype.Component;
 
 import com.example.shop.catalog.domain.Product;
 import com.example.shop.catalog.domain.ProductId;
-import com.example.shop.catalog.domain.ProductStatus;
 import com.example.shop.catalog.domain.Sku;
 import com.example.shop.catalog.port.out.Products;
-import com.example.platform.kernel.Money;
 
 /**
  * Implements the {@link Products} repository port with Spring Data JPA and maps between the domain model and the
@@ -20,9 +18,11 @@ import com.example.platform.kernel.Money;
 class JpaProducts implements Products {
 
 	private final ProductJpaRepository repository;
+	private final ProductEntityMapper mapper;
 
-	JpaProducts(ProductJpaRepository repository) {
+	JpaProducts(ProductJpaRepository repository, ProductEntityMapper mapper) {
 		this.repository = repository;
+		this.mapper = mapper;
 	}
 
 	@Override
@@ -32,11 +32,7 @@ class JpaProducts implements Products {
 		var entity = repository.findById(product.getId().value())
 				.orElseGet(() -> new ProductEntity(product.getId().value()));
 
-		entity.setSku(product.sku().value());
-		entity.setName(product.name());
-		entity.setPrice(product.price().amount());
-		entity.setCurrency(product.price().currencyCode());
-		entity.setStatus(product.status().name());
+		mapper.copyState(product, entity);
 
 		repository.save(entity);
 
@@ -45,7 +41,7 @@ class JpaProducts implements Products {
 
 	@Override
 	public Optional<Product> findById(ProductId id) {
-		return repository.findById(id.value()).map(JpaProducts::toDomain);
+		return repository.findById(id.value()).map(mapper::toDomain);
 	}
 
 	@Override
@@ -55,12 +51,7 @@ class JpaProducts implements Products {
 
 	@Override
 	public List<Product> findAll() {
-		return repository.findAll().stream().map(JpaProducts::toDomain).toList();
+		return repository.findAll().stream().map(mapper::toDomain).toList();
 	}
 
-	private static Product toDomain(ProductEntity entity) {
-
-		return Product.restore(new ProductId(entity.getId()), new Sku(entity.getSku()), entity.getName(),
-				Money.of(entity.getPrice(), entity.getCurrency()), ProductStatus.valueOf(entity.getStatus()));
-	}
 }

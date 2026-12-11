@@ -32,7 +32,7 @@ class OrderLineEntity {
 
 	protected OrderLineEntity() {}
 
-	OrderLineEntity(UUID id, UUID productId, String productName, int quantity, BigDecimal unitPrice,
+	public OrderLineEntity(UUID id, UUID productId, String productName, int quantity, BigDecimal unitPrice,
 			String currency) {
 
 		this.id = id;
@@ -43,10 +43,10 @@ class OrderLineEntity {
 		this.currency = currency;
 	}
 
-	UUID getId() { return id; }
-	UUID getProductId() { return productId; }
-	String getProductName() { return productName; }
-	int getQuantity() { return quantity; }
-	BigDecimal getUnitPrice() { return unitPrice; }
-	String getCurrency() { return currency; }
+	public UUID getId() { return id; }
+	public UUID getProductId() { return productId; }
+	public String getProductName() { return productName; }
+	public int getQuantity() { return quantity; }
+	public BigDecimal getUnitPrice() { return unitPrice; }
+	public String getCurrency() { return currency; }
 }

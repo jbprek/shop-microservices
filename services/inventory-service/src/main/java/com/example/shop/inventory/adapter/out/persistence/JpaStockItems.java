@@ -13,9 +13,11 @@ import com.example.shop.inventory.port.out.StockItems;
 class JpaStockItems implements StockItems {
 
 	private final StockItemJpaRepository repository;
+	private final StockItemEntityMapper mapper;
 
-	JpaStockItems(StockItemJpaRepository repository) {
+	JpaStockItems(StockItemJpaRepository repository, StockItemEntityMapper mapper) {
 		this.repository = repository;
+		this.mapper = mapper;
 	}
 
 	@Override
@@ -24,8 +26,7 @@ class JpaStockItems implements StockItems {
 		var entity = repository.findById(item.getId().productId())
 				.orElseGet(() -> new StockItemEntity(item.getId().productId()));
 
-		entity.setOnHand(item.onHand());
-		entity.replaceReservations(item.reservations());
+		mapper.copyState(item, entity);
 
 		repository.save(entity);
 
@@ -34,15 +35,12 @@ class JpaStockItems implements StockItems {
 
 	@Override
 	public Optional<StockItem> findById(StockItemId id) {
-		return repository.findById(id.productId()).map(JpaStockItems::toDomain);
+		return repository.findById(id.productId()).map(mapper::toDomain);
 	}
 
 	@Override
 	public List<StockItem> findAll() {
-		return repository.findAll().stream().map(JpaStockItems::toDomain).toList();
+		return repository.findAll().stream().map(mapper::toDomain).toList();
 	}
 
-	private static StockItem toDomain(StockItemEntity entity) {
-		return StockItem.restore(new StockItemId(entity.getProductId()), entity.getOnHand(), entity.getReservations());
-	}
 }

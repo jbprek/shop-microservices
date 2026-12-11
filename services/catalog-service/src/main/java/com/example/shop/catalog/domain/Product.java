@@ -36,7 +36,11 @@ public class Product implements AggregateRoot<Product, ProductId> {
 
 	private final List<IntegrationEvent> domainEvents = new ArrayList<>();
 
-	private Product(ProductId id, Sku sku, String name, Money price, ProductStatus status) {
+	/**
+	 * Reconstitutes a product from its persisted state, checking its invariants. Records no events: use the
+	 * intention-revealing factory to create a new product.
+	 */
+	public Product(ProductId id, Sku sku, String name, Money price, ProductStatus status) {
 
 		this.id = Objects.requireNonNull(id, "Id must not be null");
 		this.sku = Objects.requireNonNull(sku, "SKU must not be null");
@@ -52,10 +56,6 @@ public class Product implements AggregateRoot<Product, ProductId> {
 				price.currencyCode(), now));
 
 		return product;
-	}
-
-	public static Product restore(ProductId id, Sku sku, String name, Money price, ProductStatus status) {
-		return new Product(id, sku, name, price, status);
 	}
 
 	public void changePrice(Money newPrice, Instant now) {
@@ -93,19 +93,19 @@ public class Product implements AggregateRoot<Product, ProductId> {
 		return id;
 	}
 
-	public Sku sku() {
+	public Sku getSku() {
 		return sku;
 	}
 
-	public String name() {
+	public String getName() {
 		return name;
 	}
 
-	public Money price() {
+	public Money getPrice() {
 		return price;
 	}
 
-	public ProductStatus status() {
+	public ProductStatus getStatus() {
 		return status;
 	}
 

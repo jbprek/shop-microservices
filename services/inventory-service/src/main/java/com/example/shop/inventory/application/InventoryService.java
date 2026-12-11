@@ -29,11 +29,13 @@ class InventoryService implements InventoryManagement {
 	private final StockItems stockItems;
 	private final ApplicationEventPublisher events;
 	private final Clock clock;
+	private final StockViewMapper views;
 
-	InventoryService(StockItems stockItems, ApplicationEventPublisher events, Clock clock) {
+	InventoryService(StockItems stockItems, ApplicationEventPublisher events, Clock clock, StockViewMapper views) {
 		this.stockItems = stockItems;
 		this.events = events;
 		this.clock = clock;
+		this.views = views;
 	}
 
 	@Override
@@ -56,7 +58,7 @@ class InventoryService implements InventoryManagement {
 		item.receive(quantity);
 		stockItems.save(item);
 
-		return toView(item);
+		return views.toView(item);
 	}
 
 	/**
@@ -94,13 +96,13 @@ class InventoryService implements InventoryManagement {
 	@Override
 	@Transactional(readOnly = true)
 	public Optional<StockView> find(UUID productId) {
-		return stockItems.findById(new StockItemId(productId)).map(InventoryService::toView);
+		return stockItems.findById(new StockItemId(productId)).map(views::toView);
 	}
 
 	@Override
 	@Transactional(readOnly = true)
 	public List<StockView> findAll() {
-		return stockItems.findAll().stream().map(InventoryService::toView).toList();
+		return stockItems.findAll().stream().map(views::toView).toList();
 	}
 
 	/**
@@ -113,7 +115,4 @@ class InventoryService implements InventoryManagement {
 		return stockItems.findById(id).orElseGet(() -> StockItem.track(id));
 	}
 
-	private static StockView toView(StockItem item) {
-		return new StockView(item.getId().productId(), item.onHand(), item.reserved(), item.available());
-	}
 }

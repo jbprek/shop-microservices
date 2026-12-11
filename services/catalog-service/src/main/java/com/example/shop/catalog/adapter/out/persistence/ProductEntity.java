@@ -37,20 +37,20 @@ class ProductEntity {
 
 	protected ProductEntity() {}
 
-	ProductEntity(UUID id) {
+	public ProductEntity(UUID id) {
 		this.id = id;
 	}
 
-	UUID getId() { return id; }
-	String getSku() { return sku; }
-	String getName() { return name; }
-	BigDecimal getPrice() { return price; }
-	String getCurrency() { return currency; }
-	String getStatus() { return status; }
+	public UUID getId() { return id; }
+	public String getSku() { return sku; }
+	public String getName() { return name; }
+	public BigDecimal getPrice() { return price; }
+	public String getCurrency() { return currency; }
+	public String getStatus() { return status; }
 
-	void setSku(String sku) { this.sku = sku; }
-	void setName(String name) { this.name = name; }
-	void setPrice(BigDecimal price) { this.price = price; }
-	void setCurrency(String currency) { this.currency = currency; }
-	void setStatus(String status) { this.status = status; }
+	public void setSku(String sku) { this.sku = sku; }
+	public void setName(String name) { this.name = name; }
+	public void setPrice(BigDecimal price) { this.price = price; }
+	public void setCurrency(String currency) { this.currency = currency; }
+	public void setStatus(String status) { this.status = status; }
 }

@@ -39,6 +39,14 @@
 Same as before the split – controller in `adapter/in/web`, `@Operation`/`@ApiErrorResponses.*` annotations, request
 records with `@Schema`, response = `port.in` view record. See ADR-0010.
 
+### Add a field to an aggregate
+
+1. Add it to the aggregate, its public reconstitution constructor and a JavaBean getter (`getX()`).
+2. Add it to the JPA entity (public getter and setter) and add a Flyway migration (see below).
+3. Add it to the `port.in` view record if the API should show it.
+4. Build. MapStruct maps fields with matching names on its own; for anything else the build fails with
+   `Unmapped target property`, and the fix is a `@Mapping` on the `*EntityMapper` or `*ViewMapper`. See ADR-0011.
+
 ### Change a service's database schema
 
 Each service's schema is owned by Flyway: `src/main/resources/db/migration` in the service. Hibernate runs with

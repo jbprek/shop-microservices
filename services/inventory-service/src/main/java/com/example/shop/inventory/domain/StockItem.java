@@ -26,7 +26,11 @@ public class StockItem implements AggregateRoot<StockItem, StockItemId> {
 	private int onHand;
 	private final Map<UUID, Integer> reservations;
 
-	private StockItem(StockItemId id, int onHand, Map<UUID, Integer> reservations) {
+	/**
+	 * Reconstitutes a stock item from its persisted state, checking its invariants. Records no events: use the
+	 * intention-revealing factory to create a new stock item.
+	 */
+	public StockItem(StockItemId id, int onHand, Map<UUID, Integer> reservations) {
 
 		this.id = Objects.requireNonNull(id, "Id must not be null");
 		this.onHand = onHand;
@@ -43,10 +47,6 @@ public class StockItem implements AggregateRoot<StockItem, StockItemId> {
 
 	public static StockItem track(StockItemId id) {
 		return new StockItem(id, 0, Map.of());
-	}
-
-	public static StockItem restore(StockItemId id, int onHand, Map<UUID, Integer> reservations) {
-		return new StockItem(id, onHand, reservations);
 	}
 
 	public void receive(int quantity) {
@@ -87,7 +87,7 @@ public class StockItem implements AggregateRoot<StockItem, StockItemId> {
 		reservations.remove(orderId);
 	}
 
-	public int onHand() {
+	public int getOnHand() {
 		return onHand;
 	}
 
@@ -99,7 +99,7 @@ public class StockItem implements AggregateRoot<StockItem, StockItemId> {
 		return onHand - reserved();
 	}
 
-	public Map<UUID, Integer> reservations() {
+	public Map<UUID, Integer> getReservations() {
 		return Collections.unmodifiableMap(reservations);
 	}
 

@@ -27,11 +27,13 @@ class ProductCatalogService implements ProductManagement {
 	private final Products products;
 	private final ApplicationEventPublisher events;
 	private final Clock clock;
+	private final ProductViewMapper views;
 
-	ProductCatalogService(Products products, ApplicationEventPublisher events, Clock clock) {
+	ProductCatalogService(Products products, ApplicationEventPublisher events, Clock clock, ProductViewMapper views) {
 		this.products = products;
 		this.events = events;
 		this.clock = clock;
+		this.views = views;
 	}
 
 	@Override
@@ -70,13 +72,13 @@ class ProductCatalogService implements ProductManagement {
 	@Override
 	@Transactional(readOnly = true)
 	public ProductView get(UUID productId) {
-		return toView(load(productId));
+		return views.toView(load(productId));
 	}
 
 	@Override
 	@Transactional(readOnly = true)
 	public List<ProductView> findAll() {
-		return products.findAll().stream().map(ProductCatalogService::toView).toList();
+		return products.findAll().stream().map(views::toView).toList();
 	}
 
 	private Product load(UUID id) {
@@ -96,12 +98,7 @@ class ProductCatalogService implements ProductManagement {
 		products.save(product);
 		product.pullDomainEvents().forEach(events::publishEvent);
 
-		return toView(product);
+		return views.toView(product);
 	}
 
-	private static ProductView toView(Product product) {
-
-		return new ProductView(product.getId().value(), product.sku().value(), product.name(),
-				product.price().amount(), product.price().currencyCode(), product.status().name());
-	}
 }

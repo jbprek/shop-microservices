@@ -52,7 +52,11 @@ public class Order implements AggregateRoot<Order, OrderId> {
 
 	private final List<IntegrationEvent> domainEvents = new ArrayList<>();
 
-	private Order(OrderId id, CustomerId customer, List<OrderLine> lines, Instant placedAt, OrderStatus status,
+	/**
+	 * Reconstitutes an order from its persisted state, checking its invariants. Records no events: use the
+	 * intention-revealing factory to create a new order.
+	 */
+	public Order(OrderId id, CustomerId customer, List<OrderLine> lines, Instant placedAt, OrderStatus status,
 			String closingReason, Instant closedAt) {
 
 		this.id = Objects.requireNonNull(id, "Order id must not be null");
@@ -72,7 +76,7 @@ public class Order implements AggregateRoot<Order, OrderId> {
 			throw new OrderException("An order must not contain more than %d lines".formatted(MAX_LINES));
 		}
 
-		if (lines.stream().map(it -> it.unitPrice().currency()).distinct().count() > 1) {
+		if (lines.stream().map(it -> it.getUnitPrice().currency()).distinct().count() > 1) {
 			throw new OrderException("All lines of an order must be priced in the same currency");
 		}
 
@@ -94,11 +98,6 @@ public class Order implements AggregateRoot<Order, OrderId> {
 				total.amount(), total.currencyCode(), now));
 
 		return order;
-	}
-
-	public static Order restore(OrderId id, CustomerId customer, List<OrderLine> lines, Instant placedAt,
-			OrderStatus status, String closingReason, Instant closedAt) {
-		return new Order(id, customer, lines, placedAt, status, closingReason, closedAt);
 	}
 
 	/**
@@ -159,28 +158,28 @@ public class Order implements AggregateRoot<Order, OrderId> {
 		return id;
 	}
 
-	public CustomerId customer() {
+	public CustomerId getCustomer() {
 		return customer;
 	}
 
-	public List<OrderLine> lines() {
+	public List<OrderLine> getLines() {
 		return lines;
 	}
 
-	public Instant placedAt() {
+	public Instant getPlacedAt() {
 		return placedAt;
 	}
 
-	public OrderStatus status() {
+	public OrderStatus getStatus() {
 		return status;
 	}
 
 	/** Why the order was rejected or cancelled; {@code null} otherwise. */
-	public String closingReason() {
+	public String getClosingReason() {
 		return closingReason;
 	}
 
-	public Instant closedAt() {
+	public Instant getClosedAt() {
 		return closedAt;
 	}
 
@@ -193,7 +192,7 @@ public class Order implements AggregateRoot<Order, OrderId> {
 	}
 
 	private List<OrderedItem> orderedItems() {
-		return lines.stream().map(it -> new OrderedItem(it.product().id(), it.quantity().value())).toList();
+		return lines.stream().map(it -> new OrderedItem(it.getProduct().id(), it.getQuantity().value())).toList();
 	}
 
 	private void requireStatus(OrderStatus expected, String action) {

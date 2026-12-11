@@ -14,7 +14,6 @@ import com.example.shop.orders.domain.CustomerId;
 import com.example.shop.orders.domain.Order;
 import com.example.shop.orders.domain.OrderException;
 import com.example.shop.orders.domain.OrderId;
-import com.example.shop.orders.domain.OrderLine;
 import com.example.shop.orders.domain.OrderNotFoundException;
 import com.example.shop.orders.domain.PricedItem;
 import com.example.shop.orders.domain.ProductRef;
@@ -39,12 +38,15 @@ class OrderService implements OrderManagement, OrderFulfillment {
 	private final ProductReplicas products;
 	private final ApplicationEventPublisher events;
 	private final Clock clock;
+	private final OrderViewMapper views;
 
-	OrderService(Orders orders, ProductReplicas products, ApplicationEventPublisher events, Clock clock) {
+	OrderService(Orders orders, ProductReplicas products, ApplicationEventPublisher events, Clock clock,
+			OrderViewMapper views) {
 		this.orders = orders;
 		this.products = products;
 		this.events = events;
 		this.clock = clock;
+		this.views = views;
 	}
 
 	// --- OrderManagement ---
@@ -79,13 +81,13 @@ class OrderService implements OrderManagement, OrderFulfillment {
 	@Override
 	@Transactional(readOnly = true)
 	public OrderView get(UUID orderId) {
-		return toView(load(orderId));
+		return views.toView(load(orderId));
 	}
 
 	@Override
 	@Transactional(readOnly = true)
 	public List<OrderView> findByCustomer(String customerId) {
-		return orders.findByCustomer(new CustomerId(customerId)).stream().map(OrderService::toView).toList();
+		return orders.findByCustomer(new CustomerId(customerId)).stream().map(views::toView).toList();
 	}
 
 	// --- OrderFulfillment (saga replies) ---
@@ -97,7 +99,7 @@ class OrderService implements OrderManagement, OrderFulfillment {
 
 		if (!order.isAwaitingStock()) {
 			// E.g. the customer cancelled meanwhile – inventory releases the stock on OrderCancelled.
-			log.info("Ignoring stock reservation for order {} in status {}", orderId, order.status());
+			log.info("Ignoring stock reservation for order {} in status {}", orderId, order.getStatus());
 			return;
 		}
 
@@ -111,7 +113,7 @@ class OrderService implements OrderManagement, OrderFulfillment {
 		var order = load(orderId);
 
 		if (!order.isAwaitingStock()) {
-			log.info("Ignoring failed reservation for order {} in status {}", orderId, order.status());
+			log.info("Ignoring failed reservation for order {} in status {}", orderId, order.getStatus());
 			return;
 		}
 
@@ -154,21 +156,6 @@ class OrderService implements OrderManagement, OrderFulfillment {
 		orders.save(order);
 		order.pullDomainEvents().forEach(events::publishEvent);
 
-		return toView(order);
-	}
-
-	private static OrderView toView(Order order) {
-
-		var total = order.total();
-
-		return new OrderView(order.getId().value(), order.customer().value(), order.status().name(),
-				order.lines().stream().map(OrderService::toView).toList(), total.amount(), total.currencyCode(),
-				order.placedAt(), order.closedAt(), order.closingReason());
-	}
-
-	private static OrderView.Line toView(OrderLine line) {
-
-		return new OrderView.Line(line.product().id(), line.productName(), line.quantity().value(),
-				line.unitPrice().amount(), line.lineTotal().amount());
+		return views.toView(order);
 	}
 }

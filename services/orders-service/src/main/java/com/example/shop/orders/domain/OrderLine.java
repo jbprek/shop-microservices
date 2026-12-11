@@ -17,7 +17,11 @@ public class OrderLine implements Entity<Order, OrderLineId> {
 	private final Quantity quantity;
 	private final Money unitPrice;
 
-	private OrderLine(OrderLineId id, ProductRef product, String productName, Quantity quantity, Money unitPrice) {
+	/**
+	 * Reconstitutes an order line from its persisted state, checking its invariants. Records no events: use the
+	 * intention-revealing factory to create a new order line.
+	 */
+	public OrderLine(OrderLineId id, ProductRef product, String productName, Quantity quantity, Money unitPrice) {
 
 		this.id = Objects.requireNonNull(id);
 		this.product = Objects.requireNonNull(product);
@@ -30,11 +34,6 @@ public class OrderLine implements Entity<Order, OrderLineId> {
 		return new OrderLine(OrderLineId.newId(), item.product(), item.productName(), item.quantity(), item.unitPrice());
 	}
 
-	public static OrderLine restore(OrderLineId id, ProductRef product, String productName, Quantity quantity,
-			Money unitPrice) {
-		return new OrderLine(id, product, productName, quantity, unitPrice);
-	}
-
 	public Money lineTotal() {
 		return unitPrice.times(quantity.value());
 	}
@@ -44,19 +43,19 @@ public class OrderLine implements Entity<Order, OrderLineId> {
 		return id;
 	}
 
-	public ProductRef product() {
+	public ProductRef getProduct() {
 		return product;
 	}
 
-	public String productName() {
+	public String getProductName() {
 		return productName;
 	}
 
-	public Quantity quantity() {
+	public Quantity getQuantity() {
 		return quantity;
 	}
 
-	public Money unitPrice() {
+	public Money getUnitPrice() {
 		return unitPrice;
 	}
 }

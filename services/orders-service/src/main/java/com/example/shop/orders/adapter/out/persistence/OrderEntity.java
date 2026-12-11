@@ -45,21 +45,21 @@ class OrderEntity {
 
 	protected OrderEntity() {}
 
-	OrderEntity(UUID id) {
+	public OrderEntity(UUID id) {
 		this.id = id;
 	}
 
-	UUID getId() { return id; }
-	String getCustomerId() { return customerId; }
-	String getStatus() { return status; }
-	Instant getPlacedAt() { return placedAt; }
-	Instant getClosedAt() { return closedAt; }
-	String getClosingReason() { return closingReason; }
-	List<OrderLineEntity> getLines() { return lines; }
+	public UUID getId() { return id; }
+	public String getCustomerId() { return customerId; }
+	public String getStatus() { return status; }
+	public Instant getPlacedAt() { return placedAt; }
+	public Instant getClosedAt() { return closedAt; }
+	public String getClosingReason() { return closingReason; }
+	public List<OrderLineEntity> getLines() { return lines; }
 
-	void setCustomerId(String customerId) { this.customerId = customerId; }
-	void setStatus(String status) { this.status = status; }
-	void setPlacedAt(Instant placedAt) { this.placedAt = placedAt; }
-	void setClosedAt(Instant closedAt) { this.closedAt = closedAt; }
-	void setClosingReason(String reason) { this.closingReason = reason; }
+	public void setCustomerId(String customerId) { this.customerId = customerId; }
+	public void setStatus(String status) { this.status = status; }
+	public void setPlacedAt(Instant placedAt) { this.placedAt = placedAt; }
+	public void setClosedAt(Instant closedAt) { this.closedAt = closedAt; }
+	public void setClosingReason(String reason) { this.closingReason = reason; }
 }

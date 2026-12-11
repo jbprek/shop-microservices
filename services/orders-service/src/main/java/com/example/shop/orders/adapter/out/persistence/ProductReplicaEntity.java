@@ -33,18 +33,18 @@ class ProductReplicaEntity {
 
 	protected ProductReplicaEntity() {}
 
-	ProductReplicaEntity(UUID productId) {
+	public ProductReplicaEntity(UUID productId) {
 		this.productId = productId;
 	}
 
-	UUID getProductId() { return productId; }
-	String getName() { return name; }
-	BigDecimal getPrice() { return price; }
-	String getCurrency() { return currency; }
-	boolean isOrderable() { return orderable; }
+	public UUID getProductId() { return productId; }
+	public String getName() { return name; }
+	public BigDecimal getPrice() { return price; }
+	public String getCurrency() { return currency; }
+	public boolean isOrderable() { return orderable; }
 
-	void setName(String name) { this.name = name; }
-	void setPrice(BigDecimal price) { this.price = price; }
-	void setCurrency(String currency) { this.currency = currency; }
-	void setOrderable(boolean orderable) { this.orderable = orderable; }
+	public void setName(String name) { this.name = name; }
+	public void setPrice(BigDecimal price) { this.price = price; }
+	public void setCurrency(String currency) { this.currency = currency; }
+	public void setOrderable(boolean orderable) { this.orderable = orderable; }
 }
