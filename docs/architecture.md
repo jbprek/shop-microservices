@@ -126,4 +126,3 @@ flowchart LR
   (`/actuator/health/liveness`, `/actuator/health/readiness`).
 * **Schema registry** – contracts are shared as a Java library ([ADR-0008](adr/0008-shared-contracts-library.md)).
 * **Authentication, tracing, metrics export** – out of scope for the example.
-* **Flyway/Liquibase** – `ddl-auto: update` keeps the example short.

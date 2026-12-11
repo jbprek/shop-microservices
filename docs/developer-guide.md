@@ -39,6 +39,17 @@
 Same as before the split – controller in `adapter/in/web`, `@Operation`/`@ApiErrorResponses.*` annotations, request
 records with `@Schema`, response = `port.in` view record. See ADR-0010.
 
+### Change a service's database schema
+
+Each service's schema is owned by Flyway: `src/main/resources/db/migration` in the service. Hibernate runs with
+`ddl-auto: validate`, so it only checks that the entities match the schema and fails at startup if they do not.
+
+1. Change the JPA entity.
+2. Add the next migration, e.g. `V2__add_product_description.sql`. Never edit a migration that has already run.
+3. Write it for PostgreSQL. The tests run the same migrations on H2 in PostgreSQL mode, so stick to portable SQL.
+4. `event_publication` (Spring Modulith's outbox) is part of each service's schema too. Check its columns when you
+   upgrade Spring Modulith.
+
 ### Add a new service
 
 1. Copy a service directory, rename package (`com.example.shop.<name>`), artifactId, port, database.

@@ -1,11 +1,9 @@
 spring:
   datasource:
-    url: jdbc:h2:mem:catalog;DB_CLOSE_DELAY=-1
+    # PostgreSQL mode, so the Flyway migrations written for PostgreSQL run unchanged
+    url: jdbc:h2:mem:catalog;MODE=PostgreSQL;DATABASE_TO_LOWER=TRUE;DEFAULT_NULL_ORDERING=HIGH;DB_CLOSE_DELAY=-1
     username: sa
     password: ""
-  jpa:
-    hibernate:
-      ddl-auto: create-drop
   kafka:
     bootstrap-servers: ${spring.embedded.kafka.brokers}
 

@@ -11,7 +11,7 @@ spring:
     password: shop
   jpa:
     hibernate:
-      ddl-auto: update        # demo only – use Flyway/Liquibase in production
+      ddl-auto: validate      # the schema is owned by Flyway (db/migration); Hibernate only checks it
     open-in-view: false
   mvc:
     problemdetails:
@@ -36,6 +36,10 @@ spring:
         spring.json.trusted.packages: com.example.platform.events.catalog,com.example.platform.events.orders,com.example.platform.events.inventory
   modulith:
     events:
+      kafka:
+        # Keep the JacksonJsonSerializer configured above. Spring Modulith's default JSON support pre-serializes
+        # events to byte[] for a ByteArraySerializer, which the serializer above would then encode a second time.
+        enable-json: false
       externalization:
         enabled: true
       # Resubmit event publications that were not completed (e.g. Kafka was unreachable) on restart
