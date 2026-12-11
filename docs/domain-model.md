@@ -14,15 +14,21 @@
 
 ## jMolecules building blocks
 
-| Concept | Type | Examples |
+Building blocks are marked with jMolecules **annotations**, not by implementing its types
+([ADR-0012](adr/0012-lombok-and-jmolecules-annotations.md)).
+
+| Concept | Annotation | Examples |
 |---|---|---|
-| Aggregate root | `AggregateRoot<T, ID>` | `Product`, `Order`, `StockItem` |
-| Entity | `Entity<Aggregate, ID>` | `OrderLine` |
-| Identifier | `Identifier` | `ProductId`, `OrderId`, `OrderLineId`, `StockItemId` |
-| Value object | `ValueObject` | `Money`, `Sku`, `Quantity`, `CustomerId`, `ProductRef`, `PricedItem` |
-| Repository | `Repository<T, ID>` | `Products`, `Orders`, `StockItems` |
-| Domain service | `@org.jmolecules.ddd.annotation.Service` | `StockAllocation` |
-| Domain / integration event | `DomainEvent` (via `IntegrationEvent`) | all contract events |
+| Aggregate root | `@AggregateRoot`, id field `@Identity` | `Product`, `Order`, `StockItem` |
+| Entity | `@Entity`, id field `@Identity` | `OrderLine` |
+| Identifier | `@ValueObject` (a record wrapping a UUID) | `ProductId`, `OrderId`, `OrderLineId`, `StockItemId` |
+| Value object | `@ValueObject` | `Money`, `Sku`, `Quantity`, `CustomerId`, `ProductRef`, `PricedItem` |
+| Repository | `@Repository` (on the secondary port) | `Products`, `Orders`, `StockItems` |
+| Domain service | `@Service` | `StockAllocation` |
+| Domain / integration event | `@DomainEvent` (each record also implements `IntegrationEvent`) | all contract events |
+
+`@Entity`, `@Repository` and `@Service` are the jMolecules ones (`org.jmolecules.ddd.annotation`), not JPA's or
+Spring's.
 
 Aggregates record **integration events** directly (from the contracts library) – see
 [ADR-0008](adr/0008-shared-contracts-library.md) for why there is no separate internal event layer.

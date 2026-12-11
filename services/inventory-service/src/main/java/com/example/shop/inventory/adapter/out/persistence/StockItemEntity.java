@@ -4,6 +4,11 @@ import java.util.HashMap;
 import java.util.Map;
 import java.util.UUID;
 
+import lombok.AccessLevel;
+import lombok.Getter;
+import lombok.NoArgsConstructor;
+import lombok.Setter;
+
 import jakarta.persistence.CollectionTable;
 import jakarta.persistence.Column;
 import jakarta.persistence.ElementCollection;
@@ -17,9 +22,13 @@ import jakarta.persistence.Version;
 
 @Entity
 @Table(name = "inventory_stock_items")
+@Getter
+@Setter
+@NoArgsConstructor(access = AccessLevel.PROTECTED)
 class StockItemEntity {
 
 	@Id
+	@Setter(AccessLevel.NONE)
 	private UUID productId;
 
 	@Column(nullable = false)
@@ -36,19 +45,13 @@ class StockItemEntity {
 	 * losing listener fails; its event publication stays incomplete and is retried.
 	 */
 	@Version
+	@Getter(AccessLevel.NONE)
+	@Setter(AccessLevel.NONE)
 	private Long version;
-
-	protected StockItemEntity() {}
 
 	public StockItemEntity(UUID productId) {
 		this.productId = productId;
 	}
-
-	public UUID getProductId() { return productId; }
-	public int getOnHand() { return onHand; }
-	public Map<UUID, Integer> getReservations() { return reservations; }
-
-	public void setOnHand(int onHand) { this.onHand = onHand; }
 
 	/** Replaces the reservations in place: the collection stays the one Hibernate tracks. */
 	public void setReservations(Map<UUID, Integer> reservations) {

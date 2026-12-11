@@ -5,7 +5,7 @@ import java.math.RoundingMode;
 import java.util.Currency;
 import java.util.Objects;
 
-import org.jmolecules.ddd.types.ValueObject;
+import org.jmolecules.ddd.annotation.ValueObject;
 
 /**
  * Value object for a non-negative monetary amount in a single currency.
@@ -13,7 +13,8 @@ import org.jmolecules.ddd.types.ValueObject;
  * Part of the Shared Kernel: catalog and orders agree on this concept. It never crosses a service boundary as a
  * type – integration events carry {@code amount} and {@code currency} as plain fields.
  */
-public record Money(BigDecimal amount, Currency currency) implements ValueObject {
+@ValueObject
+public record Money(BigDecimal amount, Currency currency) {
 
 	public Money {
 

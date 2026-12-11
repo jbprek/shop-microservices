@@ -6,7 +6,10 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.UUID;
 
-import org.jmolecules.ddd.types.AggregateRoot;
+import lombok.Getter;
+
+import org.jmolecules.ddd.annotation.AggregateRoot;
+import org.jmolecules.ddd.annotation.Identity;
 
 /**
  * Aggregate root holding the stock of one product.
@@ -20,8 +23,11 @@ import org.jmolecules.ddd.types.AggregateRoot;
  * Whether an order's reservation succeeds as a whole is decided by the {@link StockAllocation} domain service,
  * because it spans several stock items.
  */
-public class StockItem implements AggregateRoot<StockItem, StockItemId> {
+@AggregateRoot
+@Getter
+public class StockItem {
 
+	@Identity
 	private final StockItemId id;
 	private int onHand;
 	private final Map<UUID, Integer> reservations;
@@ -87,10 +93,6 @@ public class StockItem implements AggregateRoot<StockItem, StockItemId> {
 		reservations.remove(orderId);
 	}
 
-	public int getOnHand() {
-		return onHand;
-	}
-
 	public int reserved() {
 		return reservations.values().stream().mapToInt(Integer::intValue).sum();
 	}
@@ -101,10 +103,5 @@ public class StockItem implements AggregateRoot<StockItem, StockItemId> {
 
 	public Map<UUID, Integer> getReservations() {
 		return Collections.unmodifiableMap(reservations);
-	}
-
-	@Override
-	public StockItemId getId() {
-		return id;
 	}
 }

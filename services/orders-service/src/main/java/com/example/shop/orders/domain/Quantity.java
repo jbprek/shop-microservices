@@ -1,11 +1,12 @@
 package com.example.shop.orders.domain;
 
-import org.jmolecules.ddd.types.ValueObject;
+import org.jmolecules.ddd.annotation.ValueObject;
 
 /**
  * Number of units ordered: 1 to {@value #MAX}.
  */
-public record Quantity(int value) implements ValueObject {
+@ValueObject
+public record Quantity(int value) {
 
 	public static final int MAX = 999;
 

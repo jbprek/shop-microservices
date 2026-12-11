@@ -4,11 +4,14 @@ import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.UUID;
 
+import org.jmolecules.event.annotation.DomainEvent;
+
 import com.example.platform.events.IntegrationEvent;
 
 /**
  * The list price of a product changed. Orders already placed keep their captured price.
  */
+@DomainEvent
 public record ProductPriceChanged(UUID eventId, Instant occurredAt, UUID productId, BigDecimal price, String currency)
 		implements IntegrationEvent {
 

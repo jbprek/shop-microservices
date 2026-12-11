@@ -5,12 +5,15 @@ import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
 
+import org.jmolecules.event.annotation.DomainEvent;
+
 import com.example.platform.events.IntegrationEvent;
 
 /**
  * A customer placed an order. Starts the reservation saga: inventory answers with {@code StockReserved} or
  * {@code StockReservationFailed}.
  */
+@DomainEvent
 public record OrderPlaced(UUID eventId, Instant occurredAt, UUID orderId, String customerId, List<OrderedItem> items,
 		BigDecimal total, String currency) implements IntegrationEvent {
 

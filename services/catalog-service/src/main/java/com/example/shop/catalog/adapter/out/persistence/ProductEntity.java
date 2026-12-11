@@ -3,6 +3,11 @@ package com.example.shop.catalog.adapter.out.persistence;
 import java.math.BigDecimal;
 import java.util.UUID;
 
+import lombok.AccessLevel;
+import lombok.Getter;
+import lombok.NoArgsConstructor;
+import lombok.Setter;
+
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.Id;
@@ -11,9 +16,13 @@ import jakarta.persistence.Version;
 
 @Entity
 @Table(name = "catalog_products")
+@Getter
+@Setter
+@NoArgsConstructor(access = AccessLevel.PROTECTED)
 class ProductEntity {
 
 	@Id
+	@Setter(AccessLevel.NONE)
 	private UUID id;
 
 	@Column(nullable = false, unique = true, length = 32)
@@ -33,24 +42,11 @@ class ProductEntity {
 
 	/** Optimistic locking; {@code null} marks a new entity for Spring Data. */
 	@Version
+	@Getter(AccessLevel.NONE)
+	@Setter(AccessLevel.NONE)
 	private Long version;
-
-	protected ProductEntity() {}
 
 	public ProductEntity(UUID id) {
 		this.id = id;
 	}
-
-	public UUID getId() { return id; }
-	public String getSku() { return sku; }
-	public String getName() { return name; }
-	public BigDecimal getPrice() { return price; }
-	public String getCurrency() { return currency; }
-	public String getStatus() { return status; }
-
-	public void setSku(String sku) { this.sku = sku; }
-	public void setName(String name) { this.name = name; }
-	public void setPrice(BigDecimal price) { this.price = price; }
-	public void setCurrency(String currency) { this.currency = currency; }
-	public void setStatus(String status) { this.status = status; }
 }

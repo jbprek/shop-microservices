@@ -3,12 +3,13 @@ package com.example.shop.catalog.domain;
 import java.util.Locale;
 import java.util.regex.Pattern;
 
-import org.jmolecules.ddd.types.ValueObject;
+import org.jmolecules.ddd.annotation.ValueObject;
 
 /**
  * Stock Keeping Unit: 3–32 characters of upper-case letters, digits and dashes. Input is normalised to upper case.
  */
-public record Sku(String value) implements ValueObject {
+@ValueObject
+public record Sku(String value) {
 
 	private static final Pattern FORMAT = Pattern.compile("[A-Z0-9-]{3,32}");
 

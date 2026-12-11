@@ -5,6 +5,11 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
 
+import lombok.AccessLevel;
+import lombok.Getter;
+import lombok.NoArgsConstructor;
+import lombok.Setter;
+
 import jakarta.persistence.CascadeType;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
@@ -17,9 +22,13 @@ import jakarta.persistence.Version;
 
 @Entity
 @Table(name = "orders")
+@Getter
+@Setter
+@NoArgsConstructor(access = AccessLevel.PROTECTED)
 class OrderEntity {
 
 	@Id
+	@Setter(AccessLevel.NONE)
 	private UUID id;
 
 	@Column(nullable = false, length = 64)
@@ -38,28 +47,15 @@ class OrderEntity {
 
 	@OneToMany(cascade = CascadeType.ALL, orphanRemoval = true, fetch = FetchType.EAGER)
 	@JoinColumn(name = "order_id", nullable = false)
+	@Setter(AccessLevel.NONE) // must stay the collection instance Hibernate tracks
 	private List<OrderLineEntity> lines = new ArrayList<>();
 
 	@Version
+	@Getter(AccessLevel.NONE)
+	@Setter(AccessLevel.NONE)
 	private Long version;
-
-	protected OrderEntity() {}
 
 	public OrderEntity(UUID id) {
 		this.id = id;
 	}
-
-	public UUID getId() { return id; }
-	public String getCustomerId() { return customerId; }
-	public String getStatus() { return status; }
-	public Instant getPlacedAt() { return placedAt; }
-	public Instant getClosedAt() { return closedAt; }
-	public String getClosingReason() { return closingReason; }
-	public List<OrderLineEntity> getLines() { return lines; }
-
-	public void setCustomerId(String customerId) { this.customerId = customerId; }
-	public void setStatus(String status) { this.status = status; }
-	public void setPlacedAt(Instant placedAt) { this.placedAt = placedAt; }
-	public void setClosedAt(Instant closedAt) { this.closedAt = closedAt; }
-	public void setClosingReason(String reason) { this.closingReason = reason; }
 }

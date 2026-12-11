@@ -3,8 +3,6 @@ package com.example.platform.events;
 import java.time.Instant;
 import java.util.UUID;
 
-import org.jmolecules.event.types.DomainEvent;
-
 /**
  * An event that crosses a service boundary.
  * <p>
@@ -18,7 +16,7 @@ import org.jmolecules.event.types.DomainEvent;
  * <li>Evolve additively only: new optional fields are fine; renames/removals require a new type or topic version.</li>
  * </ul>
  */
-public interface IntegrationEvent extends DomainEvent {
+public interface IntegrationEvent {
 
 	UUID eventId();
 

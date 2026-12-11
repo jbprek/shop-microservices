@@ -41,8 +41,9 @@ records with `@Schema`, response = `port.in` view record. See ADR-0010.
 
 ### Add a field to an aggregate
 
-1. Add it to the aggregate, its public reconstitution constructor and a JavaBean getter (`getX()`).
-2. Add it to the JPA entity (public getter and setter) and add a Flyway migration (see below).
+1. Add it to the aggregate and its public reconstitution constructor. Lombok's class-level `@Getter` generates
+   `getX()`.
+2. Add it to the JPA entity (`@Getter`/`@Setter` cover it) and add a Flyway migration (see below).
 3. Add it to the `port.in` view record if the API should show it.
 4. Build. MapStruct maps fields with matching names on its own; for anything else the build fails with
    `Unmapped target property`, and the fix is a `@Mapping` on the `*EntityMapper` or `*ViewMapper`. See ADR-0011.

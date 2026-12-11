@@ -3,7 +3,7 @@ package com.example.shop.orders.port.out;
 import java.util.List;
 import java.util.Optional;
 
-import org.jmolecules.ddd.types.Repository;
+import org.jmolecules.ddd.annotation.Repository;
 
 import com.example.shop.orders.domain.CustomerId;
 import com.example.shop.orders.domain.Order;
@@ -12,7 +12,8 @@ import com.example.shop.orders.domain.OrderId;
 /**
  * Repository of {@link Order} aggregates.
  */
-public interface Orders extends Repository<Order, OrderId> {
+@Repository
+public interface Orders {
 
 	Order save(Order order);
 

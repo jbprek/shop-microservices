@@ -3,9 +3,10 @@ package com.example.shop.orders.domain;
 import java.util.Objects;
 import java.util.UUID;
 
-import org.jmolecules.ddd.types.Identifier;
+import org.jmolecules.ddd.annotation.ValueObject;
 
-public record OrderId(UUID value) implements Identifier {
+@ValueObject
+public record OrderId(UUID value) {
 
 	public OrderId {
 		Objects.requireNonNull(value, "Order id must not be null");

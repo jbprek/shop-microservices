@@ -7,7 +7,11 @@ import java.util.List;
 import java.util.Objects;
 import java.util.Set;
 
-import org.jmolecules.ddd.types.AggregateRoot;
+import lombok.AccessLevel;
+import lombok.Getter;
+
+import org.jmolecules.ddd.annotation.AggregateRoot;
+import org.jmolecules.ddd.annotation.Identity;
 
 import com.example.platform.events.IntegrationEvent;
 import com.example.platform.events.orders.OrderCancelled;
@@ -36,20 +40,25 @@ import com.example.platform.kernel.Money;
  * </li>
  * </ul>
  */
-public class Order implements AggregateRoot<Order, OrderId> {
+@AggregateRoot
+@Getter
+public class Order {
 
 	public static final int MAX_LINES = 50;
 
 	private static final Set<OrderStatus> CANCELLABLE = Set.of(OrderStatus.PLACED, OrderStatus.CONFIRMED);
 
+	@Identity
 	private final OrderId id;
 	private final CustomerId customer;
 	private final List<OrderLine> lines;
 	private final Instant placedAt;
 	private OrderStatus status;
+	/** Why the order was rejected or cancelled; {@code null} otherwise. */
 	private String closingReason;
 	private Instant closedAt;
 
+	@Getter(AccessLevel.NONE) // exposed only through pullDomainEvents()
 	private final List<IntegrationEvent> domainEvents = new ArrayList<>();
 
 	/**
@@ -151,36 +160,6 @@ public class Order implements AggregateRoot<Order, OrderId> {
 
 	public Money total() {
 		return lines.stream().map(OrderLine::lineTotal).reduce(Money::plus).orElseThrow();
-	}
-
-	@Override
-	public OrderId getId() {
-		return id;
-	}
-
-	public CustomerId getCustomer() {
-		return customer;
-	}
-
-	public List<OrderLine> getLines() {
-		return lines;
-	}
-
-	public Instant getPlacedAt() {
-		return placedAt;
-	}
-
-	public OrderStatus getStatus() {
-		return status;
-	}
-
-	/** Why the order was rejected or cancelled; {@code null} otherwise. */
-	public String getClosingReason() {
-		return closingReason;
-	}
-
-	public Instant getClosedAt() {
-		return closedAt;
 	}
 
 	public List<IntegrationEvent> pullDomainEvents() {

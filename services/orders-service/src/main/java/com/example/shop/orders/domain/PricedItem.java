@@ -2,15 +2,15 @@ package com.example.shop.orders.domain;
 
 import java.util.Objects;
 
-import org.jmolecules.ddd.types.ValueObject;
+import org.jmolecules.ddd.annotation.ValueObject;
 
 import com.example.platform.kernel.Money;
 
 /**
  * Input to {@link Order#place}: a product with its quantity and the price captured from the catalog.
  */
-public record PricedItem(ProductRef product, String productName, Quantity quantity, Money unitPrice)
-		implements ValueObject {
+@ValueObject
+public record PricedItem(ProductRef product, String productName, Quantity quantity, Money unitPrice) {
 
 	public PricedItem {
 		Objects.requireNonNull(product);

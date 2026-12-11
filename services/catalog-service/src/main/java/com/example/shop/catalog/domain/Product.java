@@ -5,7 +5,11 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
 
-import org.jmolecules.ddd.types.AggregateRoot;
+import lombok.AccessLevel;
+import lombok.Getter;
+
+import org.jmolecules.ddd.annotation.AggregateRoot;
+import org.jmolecules.ddd.annotation.Identity;
 
 import com.example.platform.events.IntegrationEvent;
 import com.example.platform.events.catalog.ProductDiscontinued;
@@ -26,14 +30,18 @@ import com.example.platform.kernel.Money;
  * Every state change other services care about records an integration event carrying the new state, so that
  * consumers (orders' product replica, inventory) never need to call back.
  */
-public class Product implements AggregateRoot<Product, ProductId> {
+@AggregateRoot
+@Getter
+public class Product {
 
+	@Identity
 	private final ProductId id;
 	private final Sku sku;
 	private final String name;
 	private Money price;
 	private ProductStatus status;
 
+	@Getter(AccessLevel.NONE) // exposed only through pullDomainEvents()
 	private final List<IntegrationEvent> domainEvents = new ArrayList<>();
 
 	/**
@@ -86,27 +94,6 @@ public class Product implements AggregateRoot<Product, ProductId> {
 
 	public boolean isAvailable() {
 		return status == ProductStatus.ACTIVE;
-	}
-
-	@Override
-	public ProductId getId() {
-		return id;
-	}
-
-	public Sku getSku() {
-		return sku;
-	}
-
-	public String getName() {
-		return name;
-	}
-
-	public Money getPrice() {
-		return price;
-	}
-
-	public ProductStatus getStatus() {
-		return status;
 	}
 
 	public List<IntegrationEvent> pullDomainEvents() {

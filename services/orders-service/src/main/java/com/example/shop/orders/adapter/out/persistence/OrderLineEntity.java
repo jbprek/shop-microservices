@@ -3,6 +3,10 @@ package com.example.shop.orders.adapter.out.persistence;
 import java.math.BigDecimal;
 import java.util.UUID;
 
+import lombok.AccessLevel;
+import lombok.Getter;
+import lombok.NoArgsConstructor;
+
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.Id;
@@ -10,6 +14,8 @@ import jakarta.persistence.Table;
 
 @Entity
 @Table(name = "order_lines")
+@Getter
+@NoArgsConstructor(access = AccessLevel.PROTECTED)
 class OrderLineEntity {
 
 	@Id
@@ -30,8 +36,6 @@ class OrderLineEntity {
 	@Column(nullable = false, length = 3)
 	private String currency;
 
-	protected OrderLineEntity() {}
-
 	public OrderLineEntity(UUID id, UUID productId, String productName, int quantity, BigDecimal unitPrice,
 			String currency) {
 
@@ -42,11 +46,4 @@ class OrderLineEntity {
 		this.unitPrice = unitPrice;
 		this.currency = currency;
 	}
-
-	public UUID getId() { return id; }
-	public UUID getProductId() { return productId; }
-	public String getProductName() { return productName; }
-	public int getQuantity() { return quantity; }
-	public BigDecimal getUnitPrice() { return unitPrice; }
-	public String getCurrency() { return currency; }
 }

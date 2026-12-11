@@ -3,12 +3,13 @@ package com.example.shop.inventory.port.out;
 import java.util.List;
 import java.util.Optional;
 
-import org.jmolecules.ddd.types.Repository;
+import org.jmolecules.ddd.annotation.Repository;
 
 import com.example.shop.inventory.domain.StockItem;
 import com.example.shop.inventory.domain.StockItemId;
 
-public interface StockItems extends Repository<StockItem, StockItemId> {
+@Repository
+public interface StockItems {
 
 	StockItem save(StockItem item);
 

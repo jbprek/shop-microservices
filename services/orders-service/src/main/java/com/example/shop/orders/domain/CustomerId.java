@@ -1,12 +1,13 @@
 package com.example.shop.orders.domain;
 
-import org.jmolecules.ddd.types.ValueObject;
+import org.jmolecules.ddd.annotation.ValueObject;
 
 /**
  * Reference to a customer. Customers are managed elsewhere (e.g. an identity provider), so the order only keeps an
  * opaque identifier.
  */
-public record CustomerId(String value) implements ValueObject {
+@ValueObject
+public record CustomerId(String value) {
 
 	public CustomerId {
 

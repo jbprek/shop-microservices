@@ -2,15 +2,21 @@ package com.example.shop.orders.domain;
 
 import java.util.Objects;
 
-import org.jmolecules.ddd.types.Entity;
+import lombok.Getter;
+
+import org.jmolecules.ddd.annotation.Entity;
+import org.jmolecules.ddd.annotation.Identity;
 
 import com.example.platform.kernel.Money;
 
 /**
  * Entity inside the {@link Order} aggregate. Has identity, but is only reachable via its order.
  */
-public class OrderLine implements Entity<Order, OrderLineId> {
+@Entity
+@Getter
+public class OrderLine {
 
+	@Identity
 	private final OrderLineId id;
 	private final ProductRef product;
 	private final String productName;
@@ -36,26 +42,5 @@ public class OrderLine implements Entity<Order, OrderLineId> {
 
 	public Money lineTotal() {
 		return unitPrice.times(quantity.value());
-	}
-
-	@Override
-	public OrderLineId getId() {
-		return id;
-	}
-
-	public ProductRef getProduct() {
-		return product;
-	}
-
-	public String getProductName() {
-		return productName;
-	}
-
-	public Quantity getQuantity() {
-		return quantity;
-	}
-
-	public Money getUnitPrice() {
-		return unitPrice;
 	}
 }

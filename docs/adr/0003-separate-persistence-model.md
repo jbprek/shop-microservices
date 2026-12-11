@@ -31,5 +31,5 @@ factory (`place`, `register`, `track`).
 * + Domain fully independent of JPA; the persistence schema can evolve separately.
 * + Easy to read for people new to jMolecules.
 * − Mapping code per aggregate.
-* Option 2 remains a good choice for teams that want less mapping code – the domain types already implement the
-  jMolecules interfaces the plugin needs.
+* Option 2 remains a good choice for teams that want less mapping code – the domain types are already marked as
+  jMolecules building blocks (annotations since [ADR-0012](0012-lombok-and-jmolecules-annotations.md)).
