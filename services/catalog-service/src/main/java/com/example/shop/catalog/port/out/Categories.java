@@ -18,10 +18,13 @@ public interface Categories {
 
 	Optional<Category> findById(CategoryId id);
 
-	/** Case-insensitive name lookup among the children of {@code parentId}, or among top-level categories if null. */
+	/** Case-insensitive name lookup among the children of {@code parentId}, or among root categories if null. */
 	boolean existsByParentAndName(CategoryId parentId, String name);
 
 	List<Category> findByParent(CategoryId parentId);
+
+	/** Whether {@code id} has at least one child, i.e. is not a leaf. */
+	boolean hasChildren(CategoryId id);
 
 	List<Category> findAll();
 }

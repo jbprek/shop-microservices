@@ -15,4 +15,6 @@ interface CategoryJpaRepository extends JpaRepository<CategoryEntity, UUID> {
 	boolean existsByParentIdIsNullAndNameIgnoreCase(String name);
 
 	List<CategoryEntity> findByParentId(UUID parentId, Sort sort);
+
+	boolean existsByParentId(UUID parentId);
 }

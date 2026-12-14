@@ -1,5 +1,6 @@
 package com.example.shop.catalog.adapter.out.persistence;
 
+import java.util.Collection;
 import java.util.List;
 import java.util.UUID;
 
@@ -11,7 +12,7 @@ interface ProductJpaRepository extends JpaRepository<ProductEntity, UUID> {
 
 	boolean existsBySku(String sku);
 
-	List<ProductEntity> findByCategoryId(UUID categoryId);
+	boolean existsByCategoryId(UUID categoryId);
 
-	List<ProductEntity> findBySubcategoryId(UUID subcategoryId);
+	List<ProductEntity> findByCategoryIdIn(Collection<UUID> categoryIds);
 }

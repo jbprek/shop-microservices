@@ -40,10 +40,9 @@ public class ProductEntity {
 	@Column(nullable = false, length = 20)
 	private String status;
 
-	/** Top-level category; plain id, the category is a separate aggregate. */
+	/** The product's leaf category; plain id, the category is a separate aggregate. */
+	@Column(nullable = false)
 	private UUID categoryId;
-
-	private UUID subcategoryId;
 
 	@Column(length = 2048)
 	private String imageUrl;

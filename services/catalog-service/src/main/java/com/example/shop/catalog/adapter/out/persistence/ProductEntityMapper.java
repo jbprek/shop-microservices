@@ -25,7 +25,6 @@ interface ProductEntityMapper {
 	@Mapping(target = "price", source = "price.amount")
 	@Mapping(target = "currency", source = "price.currency")
 	@Mapping(target = "categoryId", source = "categoryId.value")
-	@Mapping(target = "subcategoryId", source = "subcategoryId.value")
 	@Mapping(target = "imageUrl", source = "imageUrl.value")
 	void copyState(Product product, @MappingTarget ProductEntity entity);
 

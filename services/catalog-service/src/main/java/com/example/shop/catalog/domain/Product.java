@@ -24,9 +24,10 @@ import com.example.platform.kernel.Money;
  * Invariants:
  * <ul>
  * <li>A product always has a SKU, a non-blank name (max. 200 chars) and a price.</li>
- * <li>Category, subcategory, image URL and description are optional; a description is at most 4000 chars.</li>
- * <li>A subcategory is only set together with its (top-level) category. That it really is a child of the category
- * is checked by the application service, which can load both categories.</li>
+ * <li>A product always belongs to exactly one category, a leaf of the category tree (e.g. {@code Mouse}); its
+ * ancestors follow from the tree. That the category exists and is a leaf is checked by the application service,
+ * which can see the tree.</li>
+ * <li>Image URL and description are optional; a description is at most 4000 chars.</li>
  * <li>A discontinued product cannot be repriced.</li>
  * <li>Discontinuing is irreversible and idempotent.</li>
  * </ul>
@@ -44,7 +45,6 @@ public class Product {
 	private Money price;
 	private ProductStatus status;
 	private final CategoryId categoryId;
-	private final CategoryId subcategoryId;
 	private final ImageUrl imageUrl;
 	private final String description;
 
@@ -56,7 +56,7 @@ public class Product {
 	 * intention-revealing factory to create a new product.
 	 */
 	public Product(ProductId id, Sku sku, String name, Money price, ProductStatus status, CategoryId categoryId,
-			CategoryId subcategoryId, ImageUrl imageUrl, String description) {
+			ImageUrl imageUrl, String description) {
 
 		this.id = Objects.requireNonNull(id, "Id must not be null");
 		this.sku = Objects.requireNonNull(sku, "SKU must not be null");
@@ -64,25 +64,16 @@ public class Product {
 		this.price = Objects.requireNonNull(price, "Price must not be null");
 		this.status = Objects.requireNonNull(status, "Status must not be null");
 
-		if (subcategoryId != null && categoryId == null) {
-			throw new DomainException("A subcategory requires its category");
-		}
-
-		this.categoryId = categoryId;
-		this.subcategoryId = subcategoryId;
+		this.categoryId = Objects.requireNonNull(categoryId, "Category must not be null");
 		this.imageUrl = imageUrl;
 		this.description = validDescription(description);
 	}
 
-	public static Product register(Sku sku, String name, Money price, Instant now) {
-		return register(sku, name, price, null, null, null, null, now);
-	}
-
 	public static Product register(Sku sku, String name, Money price, CategoryId categoryId,
-			CategoryId subcategoryId, ImageUrl imageUrl, String description, Instant now) {
+			ImageUrl imageUrl, String description, Instant now) {
 
 		var product = new Product(ProductId.newId(), sku, name, price, ProductStatus.ACTIVE, categoryId,
-				subcategoryId, imageUrl, description);
+				imageUrl, description);
 		product.domainEvents.add(ProductRegistered.of(product.id.value(), sku.value(), product.name, price.amount(),
 				price.currencyCode(), now));
 

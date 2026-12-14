@@ -18,7 +18,8 @@ class ProductTest {
 
 	static final Instant NOW = Instant.parse("2026-12-01T10:00:00Z");
 
-	Product product = Product.register(new Sku("mug-001"), "Coffee mug", Money.of("4.50", "EUR"), NOW);
+	Product product = Product.register(new Sku("mug-001"), "Coffee mug", Money.of("4.50", "EUR"), CategoryId.newId(),
+			null, null, NOW);
 
 	@Test
 	void registeringRecordsEventWithFullState() {
@@ -61,13 +62,11 @@ class ProductTest {
 	void registersOptionalDetails() {
 
 		var category = CategoryId.newId();
-		var subcategory = CategoryId.newId();
 
-		var detailed = Product.register(new Sku("MUG-002"), "Mug", Money.of("4.50", "EUR"), category, subcategory,
+		var detailed = Product.register(new Sku("MUG-002"), "Mug", Money.of("4.50", "EUR"), category,
 				new ImageUrl("https://cdn.example.com/mug.jpg"), "  Stoneware mug  ", NOW);
 
 		assertThat(detailed.getCategoryId()).isEqualTo(category);
-		assertThat(detailed.getSubcategoryId()).isEqualTo(subcategory);
 		assertThat(detailed.getImageUrl().value()).isEqualTo("https://cdn.example.com/mug.jpg");
 		assertThat(detailed.getDescription()).isEqualTo("Stoneware mug");
 	}
@@ -75,17 +74,18 @@ class ProductTest {
 	@Test
 	void blankDescriptionBecomesNullAndTooLongIsRejected() {
 
-		var blank = Product.register(new Sku("MUG-003"), "Mug", Money.of("1", "EUR"), null, null, null, "  ", NOW);
+		var blank = Product.register(new Sku("MUG-003"), "Mug", Money.of("1", "EUR"), CategoryId.newId(), null, "  ",
+				NOW);
 		assertThat(blank.getDescription()).isNull();
 
 		assertThatIllegalArgumentException().isThrownBy(() -> Product.register(new Sku("MUG-004"), "Mug",
-				Money.of("1", "EUR"), null, null, null, "x".repeat(4001), NOW));
+				Money.of("1", "EUR"), CategoryId.newId(), null, "x".repeat(4001), NOW));
 	}
 
 	@Test
-	void subcategoryRequiresCategory() {
-		assertThatExceptionOfType(DomainException.class).isThrownBy(() -> Product.register(new Sku("MUG-005"),
-				"Mug", Money.of("1", "EUR"), null, CategoryId.newId(), null, null, NOW));
+	void requiresCategory() {
+		assertThatExceptionOfType(NullPointerException.class).isThrownBy(
+				() -> Product.register(new Sku("MUG-005"), "Mug", Money.of("1", "EUR"), null, null, null, NOW));
 	}
 
 	@Test

@@ -7,7 +7,7 @@ import com.example.shop.catalog.port.in.dto.CategoryView;
 import com.example.shop.catalog.port.in.dto.CreateCategoryCommand;
 
 /**
- * Use cases for managing the category hierarchy (top-level categories and their subcategories).
+ * Use cases for managing the category tree.
  */
 public interface CategoryManagement {
 
@@ -17,5 +17,6 @@ public interface CategoryManagement {
 
 	List<CategoryView> findAll();
 
-	List<CategoryView> subcategories(UUID categoryId);
+	/** The direct children of a category. */
+	List<CategoryView> children(UUID categoryId);
 }

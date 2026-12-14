@@ -58,6 +58,11 @@ class JpaCategories implements Categories {
 	}
 
 	@Override
+	public boolean hasChildren(CategoryId id) {
+		return repository.existsByParentId(id.value());
+	}
+
+	@Override
 	public List<Category> findAll() {
 		return repository.findAll(BY_NAME).stream().map(mapper::toDomain).toList();
 	}

@@ -1,9 +1,13 @@
 package com.example.shop.catalog.application;
 
+import java.util.List;
+
 import org.mapstruct.Mapper;
 import org.mapstruct.Mapping;
 
+import com.example.shop.catalog.domain.CategoryHierarchy;
 import com.example.shop.catalog.domain.Product;
+import com.example.shop.catalog.port.in.dto.CategoryRef;
 import com.example.shop.catalog.port.in.dto.ProductView;
 
 /**
@@ -12,12 +16,24 @@ import com.example.shop.catalog.port.in.dto.ProductView;
 @Mapper
 interface ProductViewMapper {
 
-	@Mapping(target = "id", source = "id.value")
-	@Mapping(target = "sku", source = "sku.value")
-	@Mapping(target = "price", source = "price.amount")
-	@Mapping(target = "currency", source = "price.currency")
-	@Mapping(target = "categoryId", source = "categoryId.value")
-	@Mapping(target = "subcategoryId", source = "subcategoryId.value")
-	@Mapping(target = "imageUrl", source = "imageUrl.value")
-	ProductView toView(Product product);
+	/** Resolves the product's category path in {@code hierarchy}. */
+	default ProductView toView(Product product, CategoryHierarchy hierarchy) {
+
+		var path = hierarchy.pathTo(product.getCategoryId());
+
+		return toView(product, CategoryPaths.refs(path), CategoryPaths.name(path));
+	}
+
+	@Mapping(target = "id", source = "product.id.value")
+	@Mapping(target = "sku", source = "product.sku.value")
+	@Mapping(target = "name", source = "product.name")
+	@Mapping(target = "price", source = "product.price.amount")
+	@Mapping(target = "currency", source = "product.price.currency")
+	@Mapping(target = "status", source = "product.status")
+	@Mapping(target = "categoryId", source = "product.categoryId.value")
+	@Mapping(target = "categoryPath", source = "categoryPath")
+	@Mapping(target = "categoryPathName", source = "categoryPathName")
+	@Mapping(target = "imageUrl", source = "product.imageUrl.value")
+	@Mapping(target = "description", source = "product.description")
+	ProductView toView(Product product, List<CategoryRef> categoryPath, String categoryPathName);
 }

@@ -11,6 +11,7 @@ import org.springframework.transaction.annotation.Transactional;
 import com.example.platform.kernel.DomainException;
 import com.example.platform.kernel.Money;
 import com.example.shop.catalog.domain.Category;
+import com.example.shop.catalog.domain.CategoryHierarchy;
 import com.example.shop.catalog.domain.CategoryId;
 import com.example.shop.catalog.domain.CategoryNotFoundException;
 import com.example.shop.catalog.domain.DuplicateSkuException;
@@ -55,13 +56,12 @@ class ProductCatalogService implements ProductManagement {
 			throw new DuplicateSkuException(sku);
 		}
 
-		var categoryId = resolveCategory(command.categoryId(), command.subcategoryId());
-		var subcategoryId = command.subcategoryId() == null ? null : new CategoryId(command.subcategoryId());
+		var categoryId = leafCategory(command.categoryId());
 		var imageUrl = command.imageUrl() == null || command.imageUrl().isBlank() ? null
 				: new ImageUrl(command.imageUrl());
 
 		var product = Product.register(sku, command.name(), Money.of(command.price(), command.currency()),
-				categoryId, subcategoryId, imageUrl, command.description(), clock.instant());
+				categoryId, imageUrl, command.description(), clock.instant());
 
 		return saveAndPublish(product);
 	}
@@ -87,15 +87,19 @@ class ProductCatalogService implements ProductManagement {
 	@Override
 	@Transactional(readOnly = true)
 	public ProductView get(UUID productId) {
-		return views.toView(load(productId));
+		return toView(load(productId));
 	}
 
 	@Override
 	@Transactional(readOnly = true)
 	public List<ProductView> findAll() {
-		return products.findAll().stream().map(views::toView).toList();
+		return toViews(products.findAll(), hierarchy());
 	}
 
+	/**
+	 * Filters by category including every category below it, at any depth: searching {@code Peripherals} finds
+	 * products categorised as {@code Mouse} under {@code Peripherals → Input devices}.
+	 */
 	@Override
 	@Transactional(readOnly = true)
 	public List<ProductView> search(ProductSearchQuery query) {
@@ -104,54 +108,44 @@ class ProductCatalogService implements ProductManagement {
 			return findAll();
 		}
 
-		var categoryId = query.categoryId() == null ? null : loadCategory(query.categoryId()).getId();
-		var subcategoryId = query.subcategoryId() == null ? null
-				: loadSubcategory(query.subcategoryId(), categoryId).getId();
+		var hierarchy = hierarchy();
+		var categoryId = new CategoryId(query.categoryId());
 
-		return products.findBy(categoryId, subcategoryId).stream().map(views::toView).toList();
+		if (hierarchy.find(categoryId).isEmpty()) {
+			throw new CategoryNotFoundException(categoryId);
+		}
+
+		return toViews(products.findByCategoryIn(hierarchy.subtreeOf(categoryId)), hierarchy);
 	}
 
-	/**
-	 * Checks the category and subcategory a product is registered with: the category must exist and be top-level,
-	 * a subcategory requires the category and must be one of its children.
-	 */
-	private CategoryId resolveCategory(UUID categoryId, UUID subcategoryId) {
+	private ProductView toView(Product product) {
+		return views.toView(product, hierarchy());
+	}
 
-		if (categoryId == null) {
-			if (subcategoryId != null) {
-				throw new DomainException("A subcategory requires its category");
-			}
-			return null;
+	private List<ProductView> toViews(List<Product> list, CategoryHierarchy hierarchy) {
+		return list.stream().map(product -> views.toView(product, hierarchy)).toList();
+	}
+
+	/** Loaded whole per use case: there are few categories compared to products. */
+	private CategoryHierarchy hierarchy() {
+		return new CategoryHierarchy(categories.findAll());
+	}
+
+	/** Products are assigned to leaf categories only, e.g. {@code Mouse} but not {@code Peripherals}. */
+	private CategoryId leafCategory(UUID id) {
+
+		if (id == null) {
+			throw new IllegalArgumentException("Category must not be null");
 		}
 
-		var category = loadCategory(categoryId);
+		var category = loadCategory(id);
 
-		if (!category.isTopLevel()) {
-			throw new DomainException("Category %s is a subcategory; pass it as subcategoryId".formatted(categoryId));
-		}
-
-		if (subcategoryId != null) {
-			loadSubcategory(subcategoryId, category.getId());
+		if (categories.hasChildren(category.getId())) {
+			throw new DomainException("Category '%s' has subcategories; assign the product to one of them"
+					.formatted(category.getName()));
 		}
 
 		return category.getId();
-	}
-
-	/** Loads a subcategory and, if {@code parentId} is given, checks that it is a child of that category. */
-	private Category loadSubcategory(UUID subcategoryId, CategoryId parentId) {
-
-		var subcategory = loadCategory(subcategoryId);
-
-		if (subcategory.isTopLevel()) {
-			throw new DomainException("Category %s is not a subcategory".formatted(subcategoryId));
-		}
-
-		if (parentId != null && !subcategory.isSubcategoryOf(parentId)) {
-			throw new DomainException(
-					"Subcategory %s does not belong to category %s".formatted(subcategoryId, parentId));
-		}
-
-		return subcategory;
 	}
 
 	private Category loadCategory(UUID id) {
@@ -178,7 +172,7 @@ class ProductCatalogService implements ProductManagement {
 		products.save(product);
 		product.pullDomainEvents().forEach(events::publishEvent);
 
-		return views.toView(product);
+		return toView(product);
 	}
 
 }

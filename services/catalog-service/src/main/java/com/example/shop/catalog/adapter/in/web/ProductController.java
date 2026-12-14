@@ -50,28 +50,27 @@ class ProductController {
 					+ "stock for it asynchronously.")
 	@ApiResponse(responseCode = "201", description = "Product registered")
 	@ApiErrorResponses.BadRequest
+	@ApiErrorResponses.NotFound
 	@ApiErrorResponses.RuleViolation
 	@PostMapping
 	ResponseEntity<ProductView> register(@Valid @RequestBody RegisterProductRequest request) {
 
 		var product = products.register(
 				new RegisterProductCommand(request.sku(), request.name(), request.price(), request.currency(),
-						request.categoryId(), request.subcategoryId(), request.imageUrl(), request.description()));
+						request.categoryId(), request.imageUrl(), request.description()));
 
 		return ResponseEntity.created(URI.create("/api/products/" + product.id())).body(product);
 	}
 
 	@Operation(summary = "List products",
-			description = "Without filters all products. `categoryId` lists a category including all its "
-					+ "subcategories; `subcategoryId` lists only that subcategory (if `categoryId` is also given, it "
-					+ "must be the subcategory's parent).")
+			description = "Without filter all products. With `categoryId`, the products in that category or any "
+					+ "category below it, e.g. `Peripherals` also finds products in `Peripherals > Input devices > "
+					+ "Mouse`. Each product carries its full category path.")
 	@ApiErrorResponses.NotFound
-	@ApiErrorResponses.RuleViolation
 	@GetMapping
-	List<ProductView> all(
-			@Parameter(description = "Top-level category id") @RequestParam(required = false) UUID categoryId,
-			@Parameter(description = "Subcategory id") @RequestParam(required = false) UUID subcategoryId) {
-		return products.search(new ProductSearchQuery(categoryId, subcategoryId));
+	List<ProductView> all(@Parameter(description = "Category id; includes all categories below it")
+			@RequestParam(required = false) UUID categoryId) {
+		return products.search(new ProductSearchQuery(categoryId));
 	}
 
 	@Operation(summary = "Get a product")
@@ -108,9 +107,8 @@ class ProductController {
 			@Schema(example = "Coffee mug") @NotBlank @Size(max = 200) String name,
 			@Schema(example = "4.50") @NotNull @Positive BigDecimal price,
 			@Schema(description = "ISO 4217 code", example = "EUR") @NotBlank @Size(min = 3, max = 3) String currency,
-			@Schema(description = "Top-level category id (optional)") UUID categoryId,
-			@Schema(description = "Subcategory id (optional); requires categoryId and must be its child")
-			UUID subcategoryId,
+			@Schema(description = "Leaf category of the product, e.g. the id of `Mouse` (a category without "
+					+ "subcategories)") @NotNull UUID categoryId,
 			@Schema(description = "Absolute http(s) URL of the product image",
 					example = "https://cdn.example.com/img/mug-001.jpg") @Size(max = 2048) String imageUrl,
 			@Schema(example = "Stoneware mug, 350 ml, dishwasher safe.") @Size(max = 4000) String description) {}

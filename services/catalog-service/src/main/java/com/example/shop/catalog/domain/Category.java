@@ -7,16 +7,15 @@ import lombok.Getter;
 import org.jmolecules.ddd.annotation.AggregateRoot;
 import org.jmolecules.ddd.annotation.Identity;
 
-import com.example.platform.kernel.DomainException;
-
 /**
- * Aggregate root for a product category. Categories form a two-level hierarchy: a top-level category (no parent)
- * and its subcategories (parent is a top-level category).
+ * Aggregate root for a product category. Categories form a tree of arbitrary depth, e.g.
+ * {@code Hardware → Peripherals → Input devices → Mouse}: each category knows only its parent (by identity); a root
+ * category has none. Paths and subtrees are derived by {@link CategoryHierarchy}.
  * <p>
  * Invariants:
  * <ul>
  * <li>A category always has a non-blank name (max. 100 chars).</li>
- * <li>A subcategory's parent is a top-level category (no deeper nesting).</li>
+ * <li>The parent is fixed at creation, so the tree cannot contain cycles.</li>
  * </ul>
  */
 @AggregateRoot
@@ -31,37 +30,32 @@ public class Category {
 	/**
 	 * Reconstitutes a category from its persisted state, checking its invariants.
 	 *
-	 * @param parentId {@code null} for a top-level category
+	 * @param parentId {@code null} for a root category
 	 */
 	public Category(CategoryId id, String name, CategoryId parentId) {
 
 		this.id = Objects.requireNonNull(id, "Id must not be null");
 		this.name = validName(name);
 		this.parentId = parentId;
+
+		if (id.equals(parentId)) {
+			throw new IllegalArgumentException("A category cannot be its own parent");
+		}
 	}
 
-	public static Category topLevel(String name) {
+	public static Category root(String name) {
 		return new Category(CategoryId.newId(), name, null);
 	}
 
-	public static Category subcategoryOf(Category parent, String name) {
+	public static Category childOf(Category parent, String name) {
 
 		Objects.requireNonNull(parent, "Parent category must not be null");
-
-		if (!parent.isTopLevel()) {
-			throw new DomainException(
-					"Category %s is itself a subcategory; only two levels are supported".formatted(parent.getName()));
-		}
 
 		return new Category(CategoryId.newId(), name, parent.id);
 	}
 
-	public boolean isTopLevel() {
+	public boolean isRoot() {
 		return parentId == null;
-	}
-
-	public boolean isSubcategoryOf(CategoryId candidateParent) {
-		return parentId != null && parentId.equals(candidateParent);
 	}
 
 	private static String validName(String name) {

@@ -26,7 +26,7 @@ import com.example.shop.catalog.port.in.CategoryManagement;
 import com.example.shop.catalog.port.in.dto.CategoryView;
 import com.example.shop.catalog.port.in.dto.CreateCategoryCommand;
 
-@Tag(name = "Categories", description = "Two-level product category hierarchy: categories and their subcategories")
+@Tag(name = "Categories", description = "Category tree of any depth, e.g. Hardware > Peripherals > Input devices > Mouse")
 @RestController
 @RequestMapping("/api/categories")
 class CategoryController {
@@ -37,9 +37,10 @@ class CategoryController {
 		this.categories = categories;
 	}
 
-	@Operation(summary = "Create a category or subcategory",
-			description = "Without `parentId` a top-level category is created; with it, a subcategory of that "
-					+ "(top-level) category. Names are unique per level, ignoring case.")
+	@Operation(summary = "Create a category",
+			description = "Without `parentId` a root category is created; with it, a child of that category (any "
+					+ "depth). Names are unique among siblings, ignoring case. A category that already has products cannot get "
+					+ "children, because products belong to leaf categories only.")
 	@ApiResponse(responseCode = "201", description = "Category created")
 	@ApiErrorResponses.BadRequest
 	@ApiErrorResponses.NotFound
@@ -52,28 +53,28 @@ class CategoryController {
 		return ResponseEntity.created(URI.create("/api/categories/" + category.id())).body(category);
 	}
 
-	@Operation(summary = "List all categories and subcategories")
+	@Operation(summary = "List all categories", description = "Each with its full path from the root.")
 	@GetMapping
 	List<CategoryView> all() {
 		return categories.findAll();
 	}
 
-	@Operation(summary = "Get a category")
+	@Operation(summary = "Get a category", description = "Includes its full path from the root.")
 	@ApiErrorResponses.NotFound
 	@GetMapping("/{id}")
 	CategoryView one(@Parameter(description = "Category id") @PathVariable UUID id) {
 		return categories.get(id);
 	}
 
-	@Operation(summary = "List the subcategories of a category")
+	@Operation(summary = "List the direct children of a category")
 	@ApiErrorResponses.NotFound
-	@GetMapping("/{id}/subcategories")
-	List<CategoryView> subcategories(@Parameter(description = "Category id") @PathVariable UUID id) {
-		return categories.subcategories(id);
+	@GetMapping("/{id}/children")
+	List<CategoryView> children(@Parameter(description = "Category id") @PathVariable UUID id) {
+		return categories.children(id);
 	}
 
 	@Schema(name = "CreateCategoryRequest")
 	record CreateCategoryRequest(
-			@Schema(example = "Kitchen") @NotBlank @Size(max = 100) String name,
-			@Schema(description = "Parent (top-level) category; omit for a top-level category") UUID parentId) {}
+			@Schema(example = "Input devices") @NotBlank @Size(max = 100) String name,
+			@Schema(description = "Parent category; omit for a root category") UUID parentId) {}
 }

@@ -2,6 +2,7 @@ package com.example.shop.catalog.port.out;
 
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 
 import org.jmolecules.ddd.annotation.Repository;
 
@@ -24,9 +25,8 @@ public interface Products {
 
 	List<Product> findAll();
 
-	/**
-	 * Products of a subcategory if {@code subcategoryId} is given, otherwise of a category (including all its
-	 * subcategories), otherwise all products.
-	 */
-	List<Product> findBy(CategoryId categoryId, CategoryId subcategoryId);
+	boolean existsByCategory(CategoryId categoryId);
+
+	/** Products whose category is one of {@code categoryIds}. */
+	List<Product> findByCategoryIn(Set<CategoryId> categoryIds);
 }

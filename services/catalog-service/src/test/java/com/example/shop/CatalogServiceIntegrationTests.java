@@ -57,10 +57,12 @@ class CatalogServiceIntegrationTests {
 	}
 
 	@Test
-	void rejectsDuplicateSkuAndInvalidInput() {
+	void rejectsDuplicateSkuAndInvalidInput() throws Exception {
 
 		var sku = "DUP-" + UUID.randomUUID().toString().substring(0, 8).toUpperCase();
-		var body = "{ \"sku\": \"%s\", \"name\": \"Mug\", \"price\": 4.50, \"currency\": \"EUR\" }".formatted(sku);
+		var body = """
+				{ "sku": "%s", "name": "Mug", "price": 4.50, "currency": "EUR", "categoryId": "%s" }"""
+				.formatted(sku, createCategory());
 
 		assertThat(mvc.post().uri("/api/products").contentType(MediaType.APPLICATION_JSON).content(body))
 				.hasStatus(HttpStatus.CREATED);
@@ -82,8 +84,22 @@ class CatalogServiceIntegrationTests {
 
 		var result = mvc.post().uri("/api/products")
 				.contentType(MediaType.APPLICATION_JSON)
-				.content("{ \"sku\": \"%s\", \"name\": \"Coffee mug\", \"price\": 4.50, \"currency\": \"EUR\" }"
-						.formatted(sku))
+				.content("""
+						{ "sku": "%s", "name": "Coffee mug", "price": 4.50, "currency": "EUR", "categoryId": "%s" }"""
+						.formatted(sku, createCategory()))
+				.exchange();
+
+		assertThat(result).hasStatus(HttpStatus.CREATED);
+
+		return JsonPath.read(result.getResponse().getContentAsString(), "$.id");
+	}
+
+	/** A fresh root category: a leaf until it gets children, so products may be assigned to it. */
+	private String createCategory() throws Exception {
+
+		var result = mvc.post().uri("/api/categories")
+				.contentType(MediaType.APPLICATION_JSON)
+				.content("{ \"name\": \"Mugs-%s\" }".formatted(UUID.randomUUID()))
 				.exchange();
 
 		assertThat(result).hasStatus(HttpStatus.CREATED);

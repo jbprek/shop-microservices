@@ -23,6 +23,6 @@ public interface ProductManagement {
 
 	List<ProductView> findAll();
 
-	/** Lists products filtered by category and/or subcategory; an empty query lists all products. */
+	/** Lists products in a category or any category below it; an empty query lists all products. */
 	List<ProductView> search(ProductSearchQuery query);
 }

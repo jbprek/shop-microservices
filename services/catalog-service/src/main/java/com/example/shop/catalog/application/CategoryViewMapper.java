@@ -1,9 +1,13 @@
 package com.example.shop.catalog.application;
 
+import java.util.List;
+
 import org.mapstruct.Mapper;
 import org.mapstruct.Mapping;
 
 import com.example.shop.catalog.domain.Category;
+import com.example.shop.catalog.domain.CategoryHierarchy;
+import com.example.shop.catalog.port.in.dto.CategoryRef;
 import com.example.shop.catalog.port.in.dto.CategoryView;
 
 /**
@@ -12,7 +16,17 @@ import com.example.shop.catalog.port.in.dto.CategoryView;
 @Mapper
 interface CategoryViewMapper {
 
-	@Mapping(target = "id", source = "id.value")
-	@Mapping(target = "parentId", source = "parentId.value")
-	CategoryView toView(Category category);
+	default CategoryView toView(Category category, CategoryHierarchy hierarchy) {
+
+		var path = hierarchy.pathTo(category.getId());
+
+		return toView(category, CategoryPaths.refs(path), CategoryPaths.name(path));
+	}
+
+	@Mapping(target = "id", source = "category.id.value")
+	@Mapping(target = "name", source = "category.name")
+	@Mapping(target = "parentId", source = "category.parentId.value")
+	@Mapping(target = "path", source = "path")
+	@Mapping(target = "pathName", source = "pathName")
+	CategoryView toView(Category category, List<CategoryRef> path, String pathName);
 }

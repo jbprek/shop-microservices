@@ -2,6 +2,7 @@ package com.example.shop.catalog.adapter.out.persistence;
 
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 
 import org.springframework.stereotype.Component;
 
@@ -57,19 +58,20 @@ class JpaProducts implements Products {
 	}
 
 	@Override
-	public List<Product> findBy(CategoryId categoryId, CategoryId subcategoryId) {
+	public boolean existsByCategory(CategoryId categoryId) {
+		return repository.existsByCategoryId(categoryId.value());
+	}
 
-		List<ProductEntity> entities;
+	@Override
+	public List<Product> findByCategoryIn(Set<CategoryId> categoryIds) {
 
-		if (subcategoryId != null) {
-			entities = repository.findBySubcategoryId(subcategoryId.value());
-		} else if (categoryId != null) {
-			entities = repository.findByCategoryId(categoryId.value());
-		} else {
-			entities = repository.findAll();
+		if (categoryIds.isEmpty()) {
+			return List.of();
 		}
 
-		return entities.stream().map(mapper::toDomain).toList();
+		var ids = categoryIds.stream().map(CategoryId::value).toList();
+
+		return repository.findByCategoryIdIn(ids).stream().map(mapper::toDomain).toList();
 	}
 
 }

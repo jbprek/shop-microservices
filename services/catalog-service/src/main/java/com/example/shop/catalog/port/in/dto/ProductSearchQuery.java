@@ -3,15 +3,17 @@ package com.example.shop.catalog.port.in.dto;
 import java.util.UUID;
 
 /**
- * Optional filters for listing products. Both {@code null} means all products.
+ * Optional filters for listing products.
+ *
+ * @param categoryId products in this category or any category below it; {@code null} for all products
  */
-public record ProductSearchQuery(UUID categoryId, UUID subcategoryId) {
+public record ProductSearchQuery(UUID categoryId) {
 
 	public static ProductSearchQuery all() {
-		return new ProductSearchQuery(null, null);
+		return new ProductSearchQuery(null);
 	}
 
 	public boolean isEmpty() {
-		return categoryId == null && subcategoryId == null;
+		return categoryId == null;
 	}
 }
