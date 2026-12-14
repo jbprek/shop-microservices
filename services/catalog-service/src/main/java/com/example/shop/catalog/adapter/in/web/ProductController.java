@@ -26,10 +26,10 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
-import com.example.shop.catalog.port.in.ChangePriceCommand;
+import com.example.shop.catalog.port.in.dto.ChangePriceCommand;
 import com.example.shop.catalog.port.in.ProductManagement;
-import com.example.shop.catalog.port.in.ProductView;
-import com.example.shop.catalog.port.in.RegisterProductCommand;
+import com.example.shop.catalog.port.in.dto.ProductView;
+import com.example.shop.catalog.port.in.dto.RegisterProductCommand;
 
 
 @Tag(name = "Products", description = "Product Catalog – what we sell and at which list price")

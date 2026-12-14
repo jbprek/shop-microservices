@@ -10,7 +10,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import com.example.platform.kernel.Money;
 import com.example.shop.orders.port.in.ProductCatalogSync;
-import com.example.shop.orders.port.out.ProductReplica;
+import com.example.shop.orders.port.out.dto.ProductReplica;
 import com.example.shop.orders.port.out.ProductReplicas;
 
 /**

@@ -1,4 +1,4 @@
-package com.example.shop.orders.adapter.in.messaging;
+package com.example.shop.inventory.adapter.in.messaging.entity;
 
 import java.time.Instant;
 import java.util.UUID;
@@ -17,7 +17,7 @@ import org.springframework.data.domain.Persistable;
  */
 @Entity
 @Table(name = "inbox_processed_events")
-class ProcessedEvent implements Persistable<UUID> {
+public class ProcessedEvent implements Persistable<UUID> {
 
 	@Id
 	private UUID eventId;
@@ -35,7 +35,7 @@ class ProcessedEvent implements Persistable<UUID> {
 		this.isNew = false;
 	}
 
-	ProcessedEvent(UUID eventId, String eventType, Instant processedAt) {
+	public ProcessedEvent(UUID eventId, String eventType, Instant processedAt) {
 		this.eventId = eventId;
 		this.eventType = eventType;
 		this.processedAt = processedAt;

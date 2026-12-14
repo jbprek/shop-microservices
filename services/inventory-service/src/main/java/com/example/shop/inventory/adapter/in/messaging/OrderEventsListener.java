@@ -12,7 +12,7 @@ import com.example.platform.events.orders.OrderCancelled;
 import com.example.platform.events.orders.OrderPlaced;
 import com.example.platform.events.orders.OrderedItem;
 import com.example.shop.inventory.port.in.InventoryManagement;
-import com.example.shop.inventory.port.in.StockRequest;
+import com.example.shop.inventory.port.in.dto.StockRequest;
 
 /**
  * Inventory's side of the reservation saga: reserves on {@link OrderPlaced}, releases on {@link OrderCancelled}.

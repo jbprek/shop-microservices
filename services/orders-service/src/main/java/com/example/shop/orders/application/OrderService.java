@@ -20,8 +20,8 @@ import com.example.shop.orders.domain.ProductRef;
 import com.example.shop.orders.domain.Quantity;
 import com.example.shop.orders.port.in.OrderFulfillment;
 import com.example.shop.orders.port.in.OrderManagement;
-import com.example.shop.orders.port.in.OrderView;
-import com.example.shop.orders.port.in.PlaceOrderCommand;
+import com.example.shop.orders.port.in.dto.OrderView;
+import com.example.shop.orders.port.in.dto.PlaceOrderCommand;
 import com.example.shop.orders.port.out.Orders;
 import com.example.shop.orders.port.out.ProductReplicas;
 

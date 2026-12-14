@@ -16,8 +16,8 @@ import com.example.shop.inventory.domain.StockItem;
 import com.example.shop.inventory.domain.StockItemId;
 import com.example.shop.inventory.domain.StockItemNotFoundException;
 import com.example.shop.inventory.port.in.InventoryManagement;
-import com.example.shop.inventory.port.in.StockRequest;
-import com.example.shop.inventory.port.in.StockView;
+import com.example.shop.inventory.port.in.dto.StockRequest;
+import com.example.shop.inventory.port.in.dto.StockView;
 import com.example.shop.inventory.port.out.StockItems;
 
 @Service

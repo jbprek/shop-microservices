@@ -9,6 +9,7 @@ import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.example.platform.events.IntegrationEvent;
+import com.example.shop.inventory.adapter.in.messaging.entity.ProcessedEvent;
 
 /**
  * Idempotent consumer (inbox pattern). Kafka delivers at least once – e.g. after a rebalance, or when the database

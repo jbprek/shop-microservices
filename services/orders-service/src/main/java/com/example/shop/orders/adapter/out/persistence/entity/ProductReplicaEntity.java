@@ -1,4 +1,4 @@
-package com.example.shop.catalog.adapter.out.persistence;
+package com.example.shop.orders.adapter.out.persistence.entity;
 
 import java.math.BigDecimal;
 import java.util.UUID;
@@ -15,18 +15,15 @@ import jakarta.persistence.Table;
 import jakarta.persistence.Version;
 
 @Entity
-@Table(name = "catalog_products")
+@Table(name = "product_replicas")
 @Getter
 @Setter
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
-class ProductEntity {
+public class ProductReplicaEntity {
 
 	@Id
 	@Setter(AccessLevel.NONE)
-	private UUID id;
-
-	@Column(nullable = false, unique = true, length = 32)
-	private String sku;
+	private UUID productId;
 
 	@Column(nullable = false, length = 200)
 	private String name;
@@ -37,16 +34,15 @@ class ProductEntity {
 	@Column(nullable = false, length = 3)
 	private String currency;
 
-	@Column(nullable = false, length = 20)
-	private String status;
+	@Column(nullable = false)
+	private boolean orderable;
 
-	/** Optimistic locking; {@code null} marks a new entity for Spring Data. */
 	@Version
 	@Getter(AccessLevel.NONE)
 	@Setter(AccessLevel.NONE)
 	private Long version;
 
-	public ProductEntity(UUID id) {
-		this.id = id;
+	public ProductReplicaEntity(UUID productId) {
+		this.productId = productId;
 	}
 }

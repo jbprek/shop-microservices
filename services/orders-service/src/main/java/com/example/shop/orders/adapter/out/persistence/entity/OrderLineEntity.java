@@ -1,4 +1,4 @@
-package com.example.shop.orders.adapter.out.persistence;
+package com.example.shop.orders.adapter.out.persistence.entity;
 
 import java.math.BigDecimal;
 import java.util.UUID;
@@ -16,7 +16,7 @@ import jakarta.persistence.Table;
 @Table(name = "order_lines")
 @Getter
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
-class OrderLineEntity {
+public class OrderLineEntity {
 
 	@Id
 	private UUID id;

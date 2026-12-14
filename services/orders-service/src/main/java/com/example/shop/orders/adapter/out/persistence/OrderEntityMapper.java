@@ -7,6 +7,8 @@ import org.mapstruct.Mapping;
 import org.mapstruct.MappingTarget;
 
 import com.example.platform.kernel.Money;
+import com.example.shop.orders.adapter.out.persistence.entity.OrderEntity;
+import com.example.shop.orders.adapter.out.persistence.entity.OrderLineEntity;
 import com.example.shop.orders.domain.CustomerId;
 import com.example.shop.orders.domain.Order;
 import com.example.shop.orders.domain.OrderId;

@@ -14,10 +14,10 @@ import com.example.shop.catalog.domain.Product;
 import com.example.shop.catalog.domain.ProductId;
 import com.example.shop.catalog.domain.ProductNotFoundException;
 import com.example.shop.catalog.domain.Sku;
-import com.example.shop.catalog.port.in.ChangePriceCommand;
+import com.example.shop.catalog.port.in.dto.ChangePriceCommand;
 import com.example.shop.catalog.port.in.ProductManagement;
-import com.example.shop.catalog.port.in.ProductView;
-import com.example.shop.catalog.port.in.RegisterProductCommand;
+import com.example.shop.catalog.port.in.dto.ProductView;
+import com.example.shop.catalog.port.in.dto.RegisterProductCommand;
 import com.example.shop.catalog.port.out.Products;
 
 @Service

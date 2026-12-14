@@ -1,4 +1,4 @@
-package com.example.shop.orders.adapter.out.persistence;
+package com.example.shop.orders.adapter.out.persistence.entity;
 
 import java.time.Instant;
 import java.util.ArrayList;
@@ -25,7 +25,7 @@ import jakarta.persistence.Version;
 @Getter
 @Setter
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
-class OrderEntity {
+public class OrderEntity {
 
 	@Id
 	@Setter(AccessLevel.NONE)

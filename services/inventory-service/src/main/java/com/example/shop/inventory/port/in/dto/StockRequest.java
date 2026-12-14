@@ -1,4 +1,4 @@
-package com.example.shop.inventory.port.in;
+package com.example.shop.inventory.port.in.dto;
 
 import java.util.UUID;
 

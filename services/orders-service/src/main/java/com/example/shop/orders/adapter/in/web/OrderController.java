@@ -27,8 +27,8 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import com.example.shop.orders.port.in.OrderManagement;
-import com.example.shop.orders.port.in.OrderView;
-import com.example.shop.orders.port.in.PlaceOrderCommand;
+import com.example.shop.orders.port.in.dto.OrderView;
+import com.example.shop.orders.port.in.dto.PlaceOrderCommand;
 
 
 @Tag(name = "Orders", description = "Customer orders: PLACED → CONFIRMED | REJECTED (async, by inventory) → COMPLETED; cancellable while PLACED or CONFIRMED")

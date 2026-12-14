@@ -5,6 +5,7 @@ import java.util.Optional;
 
 import org.springframework.stereotype.Component;
 
+import com.example.shop.inventory.adapter.out.persistence.entity.StockItemEntity;
 import com.example.shop.inventory.domain.StockItem;
 import com.example.shop.inventory.domain.StockItemId;
 import com.example.shop.inventory.port.out.StockItems;

@@ -1,4 +1,4 @@
-package com.example.shop.orders.port.in;
+package com.example.shop.orders.port.in.dto;
 
 import java.math.BigDecimal;
 import java.time.Instant;

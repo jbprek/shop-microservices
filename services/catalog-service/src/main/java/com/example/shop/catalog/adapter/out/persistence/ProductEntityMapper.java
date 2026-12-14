@@ -7,6 +7,7 @@ import org.mapstruct.Mapping;
 import org.mapstruct.MappingTarget;
 
 import com.example.platform.kernel.Money;
+import com.example.shop.catalog.adapter.out.persistence.entity.ProductEntity;
 import com.example.shop.catalog.domain.Product;
 import com.example.shop.catalog.domain.ProductId;
 import com.example.shop.catalog.domain.Sku;

@@ -1,4 +1,4 @@
-package com.example.shop.catalog.port.in;
+package com.example.shop.catalog.port.in.dto;
 
 import java.math.BigDecimal;
 

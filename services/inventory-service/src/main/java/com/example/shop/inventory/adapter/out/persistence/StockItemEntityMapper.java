@@ -6,6 +6,7 @@ import org.mapstruct.Mapper;
 import org.mapstruct.Mapping;
 import org.mapstruct.MappingTarget;
 
+import com.example.shop.inventory.adapter.out.persistence.entity.StockItemEntity;
 import com.example.shop.inventory.domain.StockItem;
 import com.example.shop.inventory.domain.StockItemId;
 

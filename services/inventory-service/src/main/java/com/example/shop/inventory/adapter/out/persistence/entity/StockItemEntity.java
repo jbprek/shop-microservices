@@ -1,4 +1,4 @@
-package com.example.shop.inventory.adapter.out.persistence;
+package com.example.shop.inventory.adapter.out.persistence.entity;
 
 import java.util.HashMap;
 import java.util.Map;
@@ -25,7 +25,7 @@ import jakarta.persistence.Version;
 @Getter
 @Setter
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
-class StockItemEntity {
+public class StockItemEntity {
 
 	@Id
 	@Setter(AccessLevel.NONE)

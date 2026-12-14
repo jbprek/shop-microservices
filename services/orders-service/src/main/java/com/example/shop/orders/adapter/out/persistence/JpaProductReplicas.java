@@ -5,7 +5,8 @@ import java.util.UUID;
 
 import org.springframework.stereotype.Component;
 
-import com.example.shop.orders.port.out.ProductReplica;
+import com.example.shop.orders.adapter.out.persistence.entity.ProductReplicaEntity;
+import com.example.shop.orders.port.out.dto.ProductReplica;
 import com.example.shop.orders.port.out.ProductReplicas;
 
 @Component

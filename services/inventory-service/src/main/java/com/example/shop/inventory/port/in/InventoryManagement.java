@@ -4,6 +4,9 @@ import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
+import com.example.shop.inventory.port.in.dto.StockRequest;
+import com.example.shop.inventory.port.in.dto.StockView;
+
 /**
  * Use cases of the inventory context. Driven both by REST (warehouse staff) and by events from other services.
  */

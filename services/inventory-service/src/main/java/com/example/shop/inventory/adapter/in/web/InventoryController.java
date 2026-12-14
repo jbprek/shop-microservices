@@ -21,7 +21,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 import com.example.shop.inventory.port.in.InventoryManagement;
-import com.example.shop.inventory.port.in.StockView;
+import com.example.shop.inventory.port.in.dto.StockView;
 
 
 @Tag(name = "Inventory", description = "Stock per product: on hand, reserved for orders, available")
