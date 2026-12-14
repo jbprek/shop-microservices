@@ -66,6 +66,11 @@ mvn verify                                   # all modules: unit, architecture, 
 mvn -pl services/orders-service -am verify   # one service plus the libraries it needs
 ```
 
+`mvn verify` also writes a JaCoCo coverage report per module to `<module>/target/site/jacoco/index.html`
+and fails if a module falls below the coverage minimums (`jacoco.line.minimum` / `jacoco.branch.minimum` in the
+parent `pom.xml`, overridable per module or with `-D`). Use `-Djacoco.skip=true` to skip coverage for a quick local run.
+JPA entities (`entity` packages), DTOs (`dto` packages) and the integration events are excluded from coverage.
+
 Run a single service from the IDE against the Compose infrastructure:
 `docker compose up -d kafka orders-db`, then start `OrdersServiceApplication` (defaults point to `localhost`).
 
@@ -118,11 +123,15 @@ Inside every service (identical shape):
 ```
 adapter/in/web/          @PrimaryAdapter   REST controllers, OpenAPI, error handling
 adapter/in/messaging/    @PrimaryAdapter   @KafkaListener → primary ports, inbox, DLT config
-port/in/                 @PrimaryPort      use-case interfaces + DTOs
+  entity/                                  inbox JPA entity
+port/in/                 @PrimaryPort      use-case interfaces
+  dto/                                     use-case DTOs (views, commands)
 application/             @Application      application services (transactions, publish events)
 domain/                  @Application      aggregates, value objects, domain services
 port/out/                @SecondaryPort    repositories, replica storage
-adapter/out/persistence/ @SecondaryAdapter JPA
+  dto/                                     data passed through secondary ports
+adapter/out/persistence/ @SecondaryAdapter JPA repositories, entity ↔ domain mappers
+  entity/                                  JPA entities
 adapter/out/messaging/   @SecondaryAdapter outbox → Kafka routing, topic creation
 ```
 

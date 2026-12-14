@@ -78,6 +78,11 @@ Each service's schema is owned by Flyway: `src/main/resources/db/migration` in t
 Each service is tested **alone** – the other services are represented only by their events. That is what makes them
 independently deployable.
 
+**Coverage.** `mvn verify` enforces JaCoCo minimums per module (`jacoco.line.minimum` / `jacoco.branch.minimum` in the
+parent `pom.xml`). Data carriers are not counted: put new JPA entities in an `entity` subpackage of their adapter and
+new use-case DTOs (views, commands) in `port/in/dto` or `port/out/dto`; integration events in `shop-event-contracts`
+are excluded as a whole. Keep logic out of these packages – it would go untested without failing the build.
+
 ## Troubleshooting
 
 | Symptom | Likely cause | Check |
