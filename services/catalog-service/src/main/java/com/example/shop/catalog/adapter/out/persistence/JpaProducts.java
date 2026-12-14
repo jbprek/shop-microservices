@@ -1,10 +1,14 @@
 package com.example.shop.catalog.adapter.out.persistence;
 
-import java.util.List;
 import java.util.Optional;
 import java.util.Set;
 
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Component;
+
+import com.example.platform.kernel.Page;
+import com.example.platform.kernel.PageRequest;
 
 import com.example.shop.catalog.adapter.out.persistence.entity.ProductEntity;
 import com.example.shop.catalog.domain.CategoryId;
@@ -19,6 +23,9 @@ import com.example.shop.catalog.port.out.Products;
  */
 @Component
 class JpaProducts implements Products {
+
+	/** A unique last key keeps the order total, so no product appears on two pages or on none. */
+	private static final Sort ORDER = Sort.by("name", "id");
 
 	private final ProductJpaRepository repository;
 	private final ProductEntityMapper mapper;
@@ -53,8 +60,8 @@ class JpaProducts implements Products {
 	}
 
 	@Override
-	public List<Product> findAll() {
-		return repository.findAll().stream().map(mapper::toDomain).toList();
+	public Page<Product> findAll(PageRequest page) {
+		return toPage(repository.findAll(pageable(page)), page);
 	}
 
 	@Override
@@ -63,15 +70,23 @@ class JpaProducts implements Products {
 	}
 
 	@Override
-	public List<Product> findByCategoryIn(Set<CategoryId> categoryIds) {
+	public Page<Product> findByCategoryIn(Set<CategoryId> categoryIds, PageRequest page) {
 
 		if (categoryIds.isEmpty()) {
-			return List.of();
+			return Page.empty(page);
 		}
 
 		var ids = categoryIds.stream().map(CategoryId::value).toList();
 
-		return repository.findByCategoryIdIn(ids).stream().map(mapper::toDomain).toList();
+		return toPage(repository.findByCategoryIdIn(ids, pageable(page)), page);
+	}
+
+	private static Pageable pageable(PageRequest page) {
+		return org.springframework.data.domain.PageRequest.of(page.page(), page.size(), ORDER);
+	}
+
+	private Page<Product> toPage(org.springframework.data.domain.Page<ProductEntity> result, PageRequest page) {
+		return Page.of(result.map(mapper::toDomain).getContent(), page, result.getTotalElements());
 	}
 
 }

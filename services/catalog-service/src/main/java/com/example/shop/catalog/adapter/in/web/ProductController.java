@@ -8,13 +8,15 @@ import io.swagger.v3.oas.annotations.tags.Tag;
 
 import java.math.BigDecimal;
 import java.net.URI;
-import java.util.List;
 import java.util.UUID;
 
 import jakarta.validation.Valid;
+import jakarta.validation.constraints.Max;
+import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Positive;
+import jakarta.validation.constraints.PositiveOrZero;
 import jakarta.validation.constraints.Size;
 
 import org.springframework.http.ResponseEntity;
@@ -27,6 +29,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
+import com.example.platform.kernel.PageRequest;
 import com.example.shop.catalog.port.in.dto.ChangePriceCommand;
 import com.example.shop.catalog.port.in.ProductManagement;
 import com.example.shop.catalog.port.in.dto.ProductSearchQuery;
@@ -63,14 +66,19 @@ class ProductController {
 	}
 
 	@Operation(summary = "List products",
-			description = "Without filter all products. With `categoryId`, the products in that category or any "
-					+ "category below it, e.g. `Peripherals` also finds products in `Peripherals > Input devices > "
-					+ "Mouse`. Each product carries its full category path.")
+			description = "Paged, ordered by name. Without filter all products. With `categoryId`, the products in "
+					+ "that category or any category below it, e.g. `Peripherals` also finds products in "
+					+ "`Peripherals > Input devices > Mouse`. Each product carries its full category path.")
+	@ApiErrorResponses.BadRequest
 	@ApiErrorResponses.NotFound
 	@GetMapping
-	List<ProductView> all(@Parameter(description = "Category id; includes all categories below it")
-			@RequestParam(required = false) UUID categoryId) {
-		return products.search(new ProductSearchQuery(categoryId));
+	PageResponse<ProductView> all(
+			@Parameter(description = "Category id; includes all categories below it")
+			@RequestParam(required = false) UUID categoryId,
+			@Parameter(description = "Zero-based page number") @RequestParam(defaultValue = "0") @PositiveOrZero int page,
+			@Parameter(description = "Products per page, at most " + PageRequest.MAX_SIZE)
+			@RequestParam(defaultValue = "" + PageRequest.DEFAULT_SIZE) @Min(1) @Max(PageRequest.MAX_SIZE) int size) {
+		return PageResponse.of(products.search(new ProductSearchQuery(categoryId), PageRequest.of(page, size)));
 	}
 
 	@Operation(summary = "Get a product")

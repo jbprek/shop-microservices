@@ -19,7 +19,8 @@ product's full path and to list everything under any node, e.g. all `Peripherals
   products cannot get children. An empty leaf can still be split further.
 * **Paths and subtrees are computed in memory.** `CategoryHierarchy` is built from all categories once per use case
   and resolves `pathTo` (for the `categoryPath` / `categoryPathName` fields of the views) and `subtreeOf` (for
-  `GET /api/products?categoryId=…`, which then runs one `category_id in (…)` query). This assumes there are few
+  `GET /api/products?categoryId=…`, which then runs one paged `category_id in (…)` query,
+  [ADR-0015](0015-paged-product-listing.md)). This assumes there are few
   categories compared to products.
 * **Catalog-only data.** Category, image URL and description are not added to the integration events
   ([ADR-0008](0008-shared-contracts-library.md)); orders and inventory do not need them.

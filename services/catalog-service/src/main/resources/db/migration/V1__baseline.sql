@@ -32,6 +32,7 @@ create table catalog_products (
 );
 
 create index idx_catalog_products_category on catalog_products (category_id);
+create index idx_catalog_products_name on catalog_products (name, id); -- product listings are ordered by name, id
 
 create table event_publication (
     completion_attempts integer not null,

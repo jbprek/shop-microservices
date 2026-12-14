@@ -36,7 +36,7 @@ flowchart LR
 | Catalog → Orders | **Published Language** + **event-carried state transfer**: orders keeps a local **replica** of name/price/orderable ([ADR-0005](adr/0005-local-product-replica.md)). The listener acts as the anti-corruption layer. |
 | Catalog → Inventory | Published Language; inventory only needs to know that a product exists. |
 | Orders ↔ Inventory | **Choreographed saga**: request event (`OrderPlaced`) and reply events (`StockReserved` / `StockReservationFailed`) ([ADR-0006](adr/0006-choreographed-reservation-saga.md)). |
-| All | **Shared Kernel** library: `Money` and base exceptions only. |
+| All | **Shared Kernel** library: `Money`, base exceptions and the `Page` / `PageRequest` paging types only. |
 
 In the monolith, inventory could not reply to orders because the module graph had to stay acyclic. Between services
 the coupling is through topics, not code, so the reply closes the loop: orders now end up `CONFIRMED` or `REJECTED`.

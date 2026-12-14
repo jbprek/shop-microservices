@@ -83,7 +83,8 @@ aggregate:
 * `pathTo(id)` gives the categories from the root down to `id`. The views show it as `categoryPath` (id + name per
   step) and `categoryPathName` (`Hardware > Peripherals > Input devices > Mouse`).
 * `subtreeOf(id)` gives `id` and every category below it. `GET /api/products?categoryId=…` uses it, so searching
-  `Peripherals` also finds products in `Mouse`.
+  `Peripherals` also finds products in `Mouse`. The result is paged
+  ([ADR-0015](adr/0015-paged-product-listing.md)).
 * `isLeaf(id)` tells whether a category has no children.
 
 ## Order (orders-service)

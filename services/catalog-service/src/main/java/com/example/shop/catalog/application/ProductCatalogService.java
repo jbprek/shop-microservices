@@ -1,7 +1,6 @@
 package com.example.shop.catalog.application;
 
 import java.time.Clock;
-import java.util.List;
 import java.util.UUID;
 
 import org.springframework.context.ApplicationEventPublisher;
@@ -10,6 +9,8 @@ import org.springframework.transaction.annotation.Transactional;
 
 import com.example.platform.kernel.DomainException;
 import com.example.platform.kernel.Money;
+import com.example.platform.kernel.Page;
+import com.example.platform.kernel.PageRequest;
 import com.example.shop.catalog.domain.Category;
 import com.example.shop.catalog.domain.CategoryHierarchy;
 import com.example.shop.catalog.domain.CategoryId;
@@ -90,40 +91,36 @@ class ProductCatalogService implements ProductManagement {
 		return toView(load(productId));
 	}
 
-	@Override
-	@Transactional(readOnly = true)
-	public List<ProductView> findAll() {
-		return toViews(products.findAll(), hierarchy());
-	}
-
 	/**
 	 * Filters by category including every category below it, at any depth: searching {@code Peripherals} finds
 	 * products categorised as {@code Mouse} under {@code Peripherals → Input devices}.
 	 */
 	@Override
 	@Transactional(readOnly = true)
-	public List<ProductView> search(ProductSearchQuery query) {
+	public Page<ProductView> search(ProductSearchQuery query, PageRequest page) {
+
+		var pageRequest = page == null ? PageRequest.first() : page;
+		var hierarchy = hierarchy();
 
 		if (query == null || query.isEmpty()) {
-			return findAll();
+			return toViews(products.findAll(pageRequest), hierarchy);
 		}
 
-		var hierarchy = hierarchy();
 		var categoryId = new CategoryId(query.categoryId());
 
 		if (hierarchy.find(categoryId).isEmpty()) {
 			throw new CategoryNotFoundException(categoryId);
 		}
 
-		return toViews(products.findByCategoryIn(hierarchy.subtreeOf(categoryId)), hierarchy);
+		return toViews(products.findByCategoryIn(hierarchy.subtreeOf(categoryId), pageRequest), hierarchy);
 	}
 
 	private ProductView toView(Product product) {
 		return views.toView(product, hierarchy());
 	}
 
-	private List<ProductView> toViews(List<Product> list, CategoryHierarchy hierarchy) {
-		return list.stream().map(product -> views.toView(product, hierarchy)).toList();
+	private Page<ProductView> toViews(Page<Product> page, CategoryHierarchy hierarchy) {
+		return page.map(product -> views.toView(product, hierarchy));
 	}
 
 	/** Loaded whole per use case: there are few categories compared to products. */

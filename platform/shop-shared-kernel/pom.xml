@@ -13,7 +13,7 @@
 
     <artifactId>shop-shared-kernel</artifactId>
     <name>shop-shared-kernel</name>
-    <description>Shared Kernel library: Money and base exception types. Plain Java, no Spring.</description>
+    <description>Shared Kernel library: Money, base exception types and paging types. Plain Java, no Spring.</description>
 
     <properties>
         <!-- Small library with mostly trivial records: lower line minimum than the services (see parent POM) -->

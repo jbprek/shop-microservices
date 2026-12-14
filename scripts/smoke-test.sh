@@ -49,7 +49,7 @@ PRODUCT_ID=$(curl -sf -X POST "$CATALOG/api/products" -H 'Content-Type: applicat
 echo "productId=$PRODUCT_ID"
 
 step "Catalog: list products under Home (includes all categories below it)"
-curl -sf "$CATALOG/api/products?categoryId=$HOME_ID" | jq -r '.[] | "\(.sku)  \(.categoryPathName)"'
+curl -sf "$CATALOG/api/products?categoryId=$HOME_ID&size=10" | jq -r '.content[] | "\(.sku)  \(.categoryPathName)"'
 
 step "Inventory: wait until ProductRegistered arrived, then receive 5 units"
 wait_for "inventory tracks product" "curl -sf $INVENTORY/api/inventory/$PRODUCT_ID"

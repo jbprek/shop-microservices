@@ -5,7 +5,7 @@ The [DDD modular monolith](docs/migration-from-modular-monolith.md) (products, o
 
 | Concern | Technology |
 |---|---|
-| Services | Spring Boot 4.1, Java 21, one PostgreSQL database per service |
+| Services | Spring Boot 4.1, Java 25, one PostgreSQL database per service |
 | Architecture inside each service | Hexagonal (ports & adapters) + DDD, expressed and verified with **jMolecules 2025.0** |
 | Reliable publishing | **Spring Modulith 2.1** Event Publication Registry = transactional outbox, externalized to **Kafka** |
 | Reliable consuming | Idempotent consumer (inbox table), retries + per-service dead-letter topics |
@@ -112,6 +112,15 @@ A product response carries the path as data and as text:
 | `GET /api/categories`, `GET /api/categories/{id}` | categories, each with `path` and `pathName` |
 | `GET /api/categories/{id}/children` | the direct children of a category |
 | `GET /api/products?categoryId={id}` | products in that category **or any category below it** (`Hardware` finds the mouse) |
+| `GET /api/products?page=0&size=20` | product listings are **paged** and ordered by name; works with or without `categoryId` |
+
+A listing returns one page; `size` is 1–100 (default 20), `page` starts at 0. Asking past the last page gives an
+empty `content`. See [ADR-0015](docs/adr/0015-paged-product-listing.md).
+
+```json
+{ "content": [ { "id": "…", "name": "Mouse", "categoryPathName": "Hardware > Peripherals > Mouse", … } ],
+  "page": 0, "size": 20, "totalElements": 42, "totalPages": 3, "hasNext": true }
+```
 
 Category, image URL and description stay inside the catalog; the product events do not carry them.
 
@@ -147,7 +156,7 @@ Cancelling a `PLACED` or `CONFIRMED` order publishes `OrderCancelled`; inventory
 shop-microservices/
 ├── pom.xml                         reactor + version alignment (Boot, Modulith, jMolecules, springdoc), image config
 ├── platform/
-│   ├── shop-shared-kernel/         Money, DomainException, ResourceNotFoundException
+│   ├── shop-shared-kernel/         Money, DomainException, ResourceNotFoundException, Page
 │   └── shop-event-contracts/       integration events (records) + topic names
 ├── services/
 │   ├── catalog-service/            com.example.shop.catalog.{domain,application,port,adapter} + category tree

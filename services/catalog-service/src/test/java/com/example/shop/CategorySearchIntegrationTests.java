@@ -2,6 +2,7 @@ package com.example.shop;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
 
@@ -21,7 +22,7 @@ import com.jayway.jsonpath.JsonPath;
 
 /**
  * The category tree via REST, category paths in the read models and listing products by category (including every
- * category below it). Category names carry a per-test suffix because the in-memory database is shared by all tests
+ * category below it), page by page. Category names carry a per-test suffix because the in-memory database is shared by all tests
  * of the context.
  */
 @SpringBootTest
@@ -68,7 +69,56 @@ class CategorySearchIntegrationTests {
 
 	@Test
 	void listsAllWithoutFilter() throws Exception {
-		assertThat(productIds("")).contains(mouseProduct, keyboardProduct, monitorProduct, softwareProduct);
+
+		// other tests share the database, so walk through every page
+		var all = new ArrayList<String>();
+		var page = 0;
+		String json;
+
+		do {
+			json = productsJson("?size=100&page=" + page++);
+			all.addAll(JsonPath.read(json, "$.content[*].id"));
+		}
+		while ((Boolean) JsonPath.read(json, "$.hasNext"));
+
+		assertThat(all).contains(mouseProduct, keyboardProduct, monitorProduct, softwareProduct).doesNotHaveDuplicates();
+	}
+
+	@Test
+	void pagesOrderedByName() throws Exception {
+
+		var books = createCategory("Books", null);
+		for (var name : List.of("Echo", "Alpha", "Delta", "Bravo", "Charlie")) {
+			registerProduct(books, name);
+		}
+
+		var first = productsJson("?categoryId=%s&size=2".formatted(books));
+		assertThat((List<String>) JsonPath.read(first, "$.content[*].name")).containsExactly("Alpha", "Bravo");
+		assertThat((Integer) JsonPath.read(first, "$.page")).isZero();
+		assertThat((Integer) JsonPath.read(first, "$.size")).isEqualTo(2);
+		assertThat((Integer) JsonPath.read(first, "$.totalElements")).isEqualTo(5);
+		assertThat((Integer) JsonPath.read(first, "$.totalPages")).isEqualTo(3);
+		assertThat((Boolean) JsonPath.read(first, "$.hasNext")).isTrue();
+
+		var last = productsJson("?categoryId=%s&size=2&page=2".formatted(books));
+		assertThat((List<String>) JsonPath.read(last, "$.content[*].name")).containsExactly("Echo");
+		assertThat((Boolean) JsonPath.read(last, "$.hasNext")).isFalse();
+
+		var beyond = productsJson("?categoryId=%s&size=2&page=7".formatted(books));
+		assertThat((List<String>) JsonPath.read(beyond, "$.content")).isEmpty();
+		assertThat((Integer) JsonPath.read(beyond, "$.totalElements")).isEqualTo(5);
+
+		var defaults = productsJson("?categoryId=" + books);
+		assertThat((Integer) JsonPath.read(defaults, "$.size")).isEqualTo(20);
+	}
+
+	@Test
+	void rejectsInvalidPaging() {
+
+		assertThat(mvc.get().uri("/api/products?page=-1")).hasStatus(HttpStatus.BAD_REQUEST);
+		assertThat(mvc.get().uri("/api/products?size=0")).hasStatus(HttpStatus.BAD_REQUEST);
+		assertThat(mvc.get().uri("/api/products?size=101")).hasStatus(HttpStatus.BAD_REQUEST);
+		assertThat(mvc.get().uri("/api/products?size=abc")).hasStatus(HttpStatus.BAD_REQUEST);
 	}
 
 	@Test
@@ -135,11 +185,15 @@ class CategorySearchIntegrationTests {
 	}
 
 	private List<String> productIds(String query) throws Exception {
+		return JsonPath.read(productsJson(query), "$.content[*].id");
+	}
+
+	private String productsJson(String query) throws Exception {
 
 		var result = mvc.get().uri("/api/products" + query).exchange();
 		assertThat(result).hasStatusOk();
 
-		return JsonPath.read(result.getResponse().getContentAsString(), "$[*].id");
+		return result.getResponse().getContentAsString();
 	}
 
 	private String createCategory(String name, String parentId) throws Exception {
@@ -156,21 +210,29 @@ class CategorySearchIntegrationTests {
 	}
 
 	private String registerProduct(String categoryId) throws Exception {
+		return registerProduct(categoryId, "Product");
+	}
 
-		var result = postProduct(categoryId).exchange();
+	private String registerProduct(String categoryId, String name) throws Exception {
+
+		var result = postProduct(categoryId, name).exchange();
 		assertThat(result).hasStatus(HttpStatus.CREATED);
 
 		return JsonPath.read(result.getResponse().getContentAsString(), "$.id");
 	}
 
 	private MockMvcTester.MockMvcRequestBuilder postProduct(String categoryId) {
+		return postProduct(categoryId, "Product");
+	}
+
+	private MockMvcTester.MockMvcRequestBuilder postProduct(String categoryId, String name) {
 
 		var sku = "P-" + UUID.randomUUID().toString().substring(0, 8).toUpperCase();
 
 		return mvc.post().uri("/api/products").contentType(MediaType.APPLICATION_JSON).content("""
-				{ "sku": "%s", "name": "Product", "price": 4.50, "currency": "EUR", "categoryId": %s,
+				{ "sku": "%s", "name": "%s", "price": 4.50, "currency": "EUR", "categoryId": %s,
 				  "imageUrl": "https://cdn.example.com/p.jpg", "description": "A fine product" }"""
-				.formatted(sku, json(categoryId)));
+				.formatted(sku, name, json(categoryId)));
 	}
 
 	private static String json(String id) {
