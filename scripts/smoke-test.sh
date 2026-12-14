@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# End-to-end walk-through against the running system (docker compose up --build -d).
+# End-to-end walk-through against the running system. From the repository root:
+#   mvn -DskipTests spring-boot:build-image && docker compose -f docker/docker-compose.yml up -d
 # Requires curl and jq.
 set -euo pipefail
 

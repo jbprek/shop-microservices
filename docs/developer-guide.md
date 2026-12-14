@@ -64,8 +64,28 @@ Each service's schema is owned by Flyway: `src/main/resources/db/migration` in t
 ### Add a new service
 
 1. Copy a service directory, rename package (`com.example.shop.<name>`), artifactId, port, database.
-2. Add it to the root `pom.xml` `<modules>`, `docker-compose.yml` (service + its own Postgres), and `Topics`.
-3. Keep `ArchitectureTests` and `TopicProbe` as they are – they work for any service.
+2. Add it to the root `pom.xml` `<modules>`, `docker/docker-compose.yml` (service with
+   `image: shop/<name>-service:${SHOP_IMAGE_TAG:-latest}` + its own Postgres), and `Topics`.
+3. Keep `<spring-boot.build-image.skip>false</spring-boot.build-image.skip>` in its pom, so it gets an image.
+4. Keep `ArchitectureTests` and `TopicProbe` as they are – they work for any service.
+
+### Build container images
+
+Images are built by Spring Boot with Cloud Native Buildpacks (`spring-boot:build-image`), not by a Dockerfile
+([ADR-0014](adr/0014-spring-boot-buildpack-images.md)). Docker must be running; the first build pulls the Paketo
+builder.
+
+```bash
+mvn -DskipTests spring-boot:build-image                                       # all services
+mvn -pl services/orders-service -am -DskipTests spring-boot:build-image      # one service
+```
+
+* Each service becomes `shop/<service>:<project version>` and `shop/<service>:latest`. The image config (name, tags,
+  `BP_JVM_VERSION` = `java.version`) is in the root `pom.xml`. The parent and the platform libraries are skipped
+  (`spring-boot.build-image.skip`).
+* `docker/docker-compose.yml` runs `latest`; set `SHOP_IMAGE_TAG` to run another tag.
+* Compose does not build anything: after a code change, rebuild the image, then
+  `docker compose -f docker/docker-compose.yml up -d <service>` to recreate the container.
 
 ## Testing strategy
 
@@ -75,7 +95,7 @@ Each service's schema is owned by Flyway: `src/main/resources/db/migration` in t
 | Contract test | `ContractSerializationTests` | every event round-trips through JSON |
 | Architecture | `ArchitectureTests` (each service) | hexagonal, DDD, framework-free domain, Kafka/OpenAPI confinement |
 | Service integration | `*ServiceIntegrationTests` | `@SpringBootTest` + `@EmbeddedKafka` + H2: REST in, events out; other services simulated by publishing their events |
-| System | `scripts/smoke-test.sh` | the real thing via Docker Compose |
+| System | `scripts/smoke-test.sh` | the real thing: buildpack images run with `docker/docker-compose.yml` |
 
 Each service is tested **alone** – the other services are represented only by their events. That is what makes them
 independently deployable.

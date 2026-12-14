@@ -15,6 +15,11 @@
     <name>orders-service</name>
     <description>Orders bounded context</description>
 
+    <properties>
+        <!-- Build a container image for this service with `spring-boot:build-image` (see root pom.xml) -->
+        <spring-boot.build-image.skip>false</spring-boot.build-image.skip>
+    </properties>
+
     <dependencies>
         <!-- Platform libraries -->
         <dependency>

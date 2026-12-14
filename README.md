@@ -12,7 +12,8 @@ The [DDD modular monolith](docs/migration-from-modular-monolith.md) (products, o
 | Cross-service workflow | Choreographed **saga** for stock reservation |
 | Contracts | `shop-event-contracts` library (Published Language), JSON on the wire |
 | API docs | springdoc-openapi 3.1 (Swagger UI per service) |
-| Runtime | Docker Compose (Kafka in KRaft mode, 3× Postgres, optional Kafka UI) |
+| Container images | Built by Spring Boot with Cloud Native Buildpacks (`spring-boot:build-image`), no Dockerfile |
+| Runtime | Docker Compose in `docker/` (Kafka in KRaft mode, 3× Postgres, optional Kafka UI) |
 
 ```mermaid
 flowchart LR
@@ -43,14 +44,18 @@ No service calls another over HTTP. Each owns its data and its topic, and keeps 
 
 ## Quick start
 
-Requirements: Docker (with Compose). JDK 21 + Maven 3.9 only if you want to build/test on the host.
+Requirements: Docker (with Compose), JDK 21 and Maven 3.9. Spring Boot builds the images on the host.
 
 ```bash
-docker compose up --build -d      # builds the 3 images inside Docker and starts everything
-./scripts/smoke-test.sh           # walks through the whole flow: categories, product, stock, orders (needs curl + jq)
-docker compose --profile tools up -d   # optional: Kafka UI on http://localhost:8090
-docker compose down -v            # stop and remove data
+mvn -DskipTests spring-boot:build-image                            # builds shop/{catalog,orders,inventory}-service images
+docker compose -f docker/docker-compose.yml up -d                  # starts everything
+./scripts/smoke-test.sh                                            # walks through the whole flow: categories, product, stock, orders (needs curl + jq)
+docker compose -f docker/docker-compose.yml --profile tools up -d  # optional: Kafka UI on http://localhost:8090
+docker compose -f docker/docker-compose.yml down -v                # stop and remove data
 ```
+
+Compose only runs images; after changing code, rebuild the image first. See
+[Build container images](docs/developer-guide.md#build-container-images).
 
 | Service | API | Swagger UI | Database (host port) |
 |---|---|---|---|
@@ -72,7 +77,7 @@ parent `pom.xml`, overridable per module or with `-D`). Use `-Djacoco.skip=true`
 JPA entities (`entity` packages), DTOs (`dto` packages) and the integration events are excluded from coverage.
 
 Run a single service from the IDE against the Compose infrastructure:
-`docker compose up -d kafka orders-db`, then start `OrdersServiceApplication` (defaults point to `localhost`).
+`docker compose -f docker/docker-compose.yml up -d kafka orders-db`, then start `OrdersServiceApplication` (defaults point to `localhost`).
 
 ---
 
@@ -140,7 +145,7 @@ Cancelling a `PLACED` or `CONFIRMED` order publishes `OrderCancelled`; inventory
 
 ```
 shop-microservices/
-├── pom.xml                         reactor + version alignment (Boot, Modulith, jMolecules, springdoc)
+├── pom.xml                         reactor + version alignment (Boot, Modulith, jMolecules, springdoc), image config
 ├── platform/
 │   ├── shop-shared-kernel/         Money, DomainException, ResourceNotFoundException
 │   └── shop-event-contracts/       integration events (records) + topic names
@@ -148,8 +153,7 @@ shop-microservices/
 │   ├── catalog-service/            com.example.shop.catalog.{domain,application,port,adapter} + category tree
 │   ├── orders-service/             … + product replica, saga replies
 │   └── inventory-service/          … + StockAllocation domain service
-├── Dockerfile                      one multi-stage Dockerfile, SERVICE build arg
-├── docker-compose.yml
+├── docker/docker-compose.yml       full system; services run the images built by spring-boot:build-image
 ├── scripts/smoke-test.sh
 └── docs/
 ```
