@@ -15,8 +15,9 @@ price).
 * Each consuming service has an **inbox table** `inbox_processed_events(event_id PK, event_type, processed_at)`.
   `IdempotentConsumer.firstDelivery(event)` (propagation `MANDATORY`) checks and inserts the id **in the same
   transaction** as the handling; concurrent duplicates fail on the primary key and are retried, then skipped.
-* `DefaultErrorHandler`: 3 retries 1 s apart, then `DeadLetterPublishingRecoverer` to
-  `<topic>.<service>-dlt`. Deserialization errors go there directly (`ErrorHandlingDeserializer`).
+* `DefaultErrorHandler`: retries, then `DeadLetterPublishingRecoverer` to `<topic>.<service>-dlt`.
+  Deserialization errors go there directly (`ErrorHandlingDeserializer`). The retry policy (exponential backoff,
+  permanent failures not retried) is in [ADR-0016](0016-resilience.md).
 * Handlers are still written to be naturally idempotent where cheap – defence in depth.
 
 ## Consequences

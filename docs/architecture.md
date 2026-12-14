@@ -110,18 +110,23 @@ flowchart LR
 
 | What fails | Effect | Recovery |
 |---|---|---|
-| Kafka down | APIs keep working; events accumulate as incomplete publications | Resubmitted on restart (`republish-outstanding-events-on-restart`) or via `IncompleteEventPublications` |
+| Kafka down | APIs keep working; events accumulate as failed publications | `OutboxResubmission` resubmits them every minute; also on restart |
 | catalog-service down | Orders can still be placed (replica); no new products/prices | Catches up from its topic when back |
 | inventory-service down | Orders stay `PLACED` | Consumes the backlog when back; orders get confirmed/rejected |
 | orders-service down | Inventory replies wait in Kafka | Consumed on restart |
 | Consumer crashes after DB commit, before offset commit | Event redelivered | Inbox skips it |
-| Poison message / persistent bug | 3 retries, then `<topic>.<service>-dlt` | Fix, then replay from the DLT |
+| Poison message / persistent bug | Up to 4 retries with exponential backoff, then `<topic>.<service>-dlt`; business-rule and not-found failures go there at once | Fix, then replay from the DLT |
+| Database slow or unreachable | Requests fail after 2 s waiting for a connection; no transaction runs longer than 10 s | Recovers by itself; Kafka records are retried, publications resubmitted |
+| Too many concurrent product listings | Listings beyond `shop.bulkhead.product-search` get `503` + `Retry-After` | Client retries; writes and event processing keep their connections |
 | Two orders reserve the same product concurrently | Optimistic locking conflict in one transaction | Retried by the error handler; inbox entry rolled back with it |
+| Two HTTP requests change the same aggregate concurrently | Optimistic locking conflict | `@Retryable` on the controller retries up to 3× in a new transaction; then `409` |
 
 ## 6. What deliberately is *not* here (yet)
 
-* **API gateway / single entry point** – clients address services directly. Spring Cloud Gateway could add routing
-  and an aggregated Swagger UI.
+* **API gateway / single entry point** – clients address services directly. Spring Cloud Gateway could add routing,
+  an aggregated Swagger UI and per-client rate limiting.
+* **Circuit breakers, time limiters, rate limiters** – no service calls another synchronously, so there is nothing to
+  break or time-limit; per-client rate limiting belongs in a gateway ([ADR-0016](adr/0016-resilience.md)).
 * **Kubernetes manifests** – Compose only. Each service already exposes liveness/readiness probes
   (`/actuator/health/liveness`, `/actuator/health/readiness`).
 * **Schema registry** – contracts are shared as a Java library ([ADR-0008](adr/0008-shared-contracts-library.md)).

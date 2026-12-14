@@ -4,6 +4,8 @@ import java.time.Clock;
 import java.util.UUID;
 
 import org.springframework.context.ApplicationEventPublisher;
+import org.springframework.resilience.annotation.ConcurrencyLimit;
+import org.springframework.resilience.annotation.ConcurrencyLimit.ThrottlePolicy;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -94,9 +96,14 @@ class ProductCatalogService implements ProductManagement {
 	/**
 	 * Filters by category including every category below it, at any depth: searching {@code Peripherals} finds
 	 * products categorised as {@code Mouse} under {@code Peripherals → Input devices}.
+	 * <p>
+	 * Bulkhead: at most {@code shop.bulkhead.product-search} searches run at once, fewer than the database connection
+	 * pool, so listings can never take every connection from writes and event processing. Further calls are rejected
+	 * at once (the web adapter answers 503) instead of queueing.
 	 */
 	@Override
 	@Transactional(readOnly = true)
+	@ConcurrencyLimit(limitString = "${shop.bulkhead.product-search:8}", policy = ThrottlePolicy.REJECT)
 	public Page<ProductView> search(ProductSearchQuery query, PageRequest page) {
 
 		var pageRequest = page == null ? PageRequest.first() : page;

@@ -91,6 +91,26 @@ class OrdersServiceIntegrationTests {
 		}
 	}
 
+	/**
+	 * A reply for an order that does not exist cannot succeed on retry: it goes to the dead-letter topic at once
+	 * instead of after the exponential backoff (1 + 2 + 4 + 8 s).
+	 */
+	@Test
+	void permanentFailuresAreDeadLetteredWithoutRetries() {
+
+		var orderId = UUID.randomUUID();
+
+		try (var deadLetters = new TopicProbe(broker, Topics.INVENTORY_RESERVATIONS + ".orders-service-dlt")) {
+
+			var sent = System.nanoTime();
+			publish(Topics.INVENTORY_RESERVATIONS, StockReserved.of(orderId, Instant.now()));
+
+			deadLetters.awaitEvent(StockReserved.class, orderId);
+
+			assertThat(Duration.ofNanos(System.nanoTime() - sent)).isLessThan(Duration.ofSeconds(10));
+		}
+	}
+
 	@Test
 	void redeliveredEventsAreProcessedOnlyOnce() {
 

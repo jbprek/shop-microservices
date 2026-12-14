@@ -32,12 +32,18 @@
 3. Translate the event into a **primary port** call. Add the port method and implement it in an application
    service. No business logic in the listener.
 4. If it is a new topic for this service, add its dead-letter topic bean to `KafkaConsumerConfiguration`.
+   Signal failures a retry cannot fix with a `DomainException` or `ResourceNotFoundException`: they skip the backoff
+   and go straight to the dead-letter topic ([ADR-0016](adr/0016-resilience.md)).
 5. Test it by publishing the event with `KafkaTemplate` in the integration test and awaiting the effect.
 
 ### Add a REST endpoint
 
 Same as before the split – controller in `adapter/in/web`, `@Operation`/`@ApiErrorResponses.*` annotations, request
 records with `@Schema`, response = `port.in` view record. See ADR-0010.
+If the endpoint changes an existing aggregate, copy the `@Retryable(includes = OptimisticLockingFailureException.class,
+…)` annotation from the other update endpoints. A concurrent update is then retried in a new transaction, and the
+client gets `409` only if every attempt conflicts. An expensive read can get a `@ConcurrencyLimit` on its application
+service method (rejected calls answer `503`). See [ADR-0016](adr/0016-resilience.md).
 
 ### Add a field to an aggregate
 
@@ -68,6 +74,9 @@ Each service's schema is owned by Flyway: `src/main/resources/db/migration` in t
    `image: shop/<name>-service:${SHOP_IMAGE_TAG:-latest}` + its own Postgres), and `Topics`.
 3. Keep `<spring-boot.build-image.skip>false</spring-boot.build-image.skip>` in its pom, so it gets an image.
 4. Keep `ArchitectureTests` and `TopicProbe` as they are – they work for any service.
+5. Keep `@EnableResilientMethods` and `@EnableScheduling` on the application class, `OutboxResubmission` in
+   `adapter/out/messaging`, the `409`/`503` handlers in `ApiExceptionHandler`, and the timeout and staleness settings
+   in `application.yml` ([ADR-0016](adr/0016-resilience.md)).
 
 ### Build container images
 

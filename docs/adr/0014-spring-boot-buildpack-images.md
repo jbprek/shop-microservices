@@ -30,7 +30,7 @@ Spring Boot's layering and launcher changes, and the base image, user and JVM fl
 * + Small, distroless-like run image without a shell or package manager; images are reproducible.
 * + The same command works locally and in CI and can push to a registry (`-Dspring-boot.build-image.publish=true`
   with registry settings).
-* − Building images needs JDK 21 and Maven on the host; Docker alone is no longer enough.
+* − Building images needs JDK 25 and Maven on the host; Docker alone is no longer enough.
 * − The first build pulls the builder and run images (network access); later builds reuse them.
 * − Less direct control over the base image. Buildpack settings (`BP_*` environment variables) replace Dockerfile
   instructions.

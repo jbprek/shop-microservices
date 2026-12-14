@@ -12,7 +12,9 @@ import jakarta.validation.Valid;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
 
+import org.springframework.dao.OptimisticLockingFailureException;
 import org.springframework.http.ResponseEntity;
+import org.springframework.resilience.annotation.Retryable;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -52,6 +54,8 @@ class InventoryController {
 	@Operation(summary = "Receive goods", description = "Increases stock on hand.")
 	@ApiErrorResponses.BadRequest
 	@ApiErrorResponses.NotFound
+	@Retryable(includes = OptimisticLockingFailureException.class, maxRetries = 3, delay = 50, jitter = 25,
+			multiplier = 2)
 	@PostMapping("/{productId}/receipts")
 	StockView receive(@Parameter(description = "Product id") @PathVariable UUID productId,
 			@Valid @RequestBody ReceiptRequest request) {

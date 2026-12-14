@@ -9,10 +9,15 @@ spring:
     url: jdbc:postgresql://localhost:5434/orders
     username: shop
     password: shop
+    hikari:
+      connection-timeout: 2000  # ms; fail fast when the pool is exhausted or the database is down (default 30 s)
   jpa:
     hibernate:
       ddl-auto: validate      # the schema is owned by Flyway (db/migration); Hibernate only checks it
     open-in-view: false
+  transaction:
+    # Upper bound for every transaction (HTTP use cases and Kafka listeners); also caps each query's runtime
+    default-timeout: 10s
   mvc:
     problemdetails:
       enabled: true
@@ -23,6 +28,10 @@ spring:
       acks: all
       properties:
         enable.idempotence: true
+        # Give up on a send after 30 s (default 2 min); the outbox marks the publication failed and
+        # OutboxResubmission retries it
+        delivery.timeout.ms: 30000
+        request.timeout.ms: 10000
     consumer:
       group-id: orders-service
       auto-offset-reset: earliest
@@ -44,11 +53,21 @@ spring:
         enabled: true
       # Resubmit event publications that were not completed (e.g. Kafka was unreachable) on restart
       republish-outstanding-events-on-restart: true
+      # Publications stuck in progress (e.g. the instance died mid-send) are marked failed after this time, so that
+      # OutboxResubmission picks them up
+      staleness:
+        published: 5m
+        processing: 5m
+        resubmitted: 5m
 
 shop:
   kafka:
     partitions: 3
     replicas: 1
+  # Periodic retry of event publications that failed to reach Kafka (OutboxResubmission)
+  outbox:
+    resubmit-interval: 1m
+    resubmit-min-age: 1m
 
 springdoc:
   swagger-ui:

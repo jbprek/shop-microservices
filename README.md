@@ -44,7 +44,7 @@ No service calls another over HTTP. Each owns its data and its topic, and keeps 
 
 ## Quick start
 
-Requirements: Docker (with Compose), JDK 21 and Maven 3.9. Spring Boot builds the images on the host.
+Requirements: Docker (with Compose), JDK 25 and Maven 3.9. Spring Boot builds the images on the host.
 
 ```bash
 mvn -DskipTests spring-boot:build-image                            # builds shop/{catalog,orders,inventory}-service images
@@ -190,7 +190,7 @@ adapter/out/messaging/   @SecondaryAdapter outbox → Kafka routing, topic creat
 
 | Document | Content |
 |---|---|
-| [docs/architecture.md](docs/architecture.md) | Service landscape, context map, hexagon per service, consistency model, failure scenarios |
+| [docs/architecture.md](docs/architecture.md) | Service landscape, context map, hexagon per service, consistency model, failure scenarios and resilience |
 | [docs/messaging.md](docs/messaging.md) | Topics, event catalogue, outbox → Kafka, inbox, ordering, dead letters, contract evolution |
 | [docs/domain-model.md](docs/domain-model.md) | Ubiquitous language, aggregates, invariants, state machines |
 | [docs/developer-guide.md](docs/developer-guide.md) | Recipes (new event, new consumer, new service), testing, troubleshooting |

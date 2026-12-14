@@ -17,7 +17,9 @@ import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotEmpty;
 import jakarta.validation.constraints.NotNull;
 
+import org.springframework.dao.OptimisticLockingFailureException;
 import org.springframework.http.ResponseEntity;
+import org.springframework.resilience.annotation.Retryable;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -81,6 +83,8 @@ class OrderController {
 					+ "released asynchronously by the inventory service.")
 	@ApiErrorResponses.NotFound
 	@ApiErrorResponses.RuleViolation
+	@Retryable(includes = OptimisticLockingFailureException.class, maxRetries = 3, delay = 50, jitter = 25,
+			multiplier = 2)
 	@PostMapping("/{id}/cancel")
 	OrderView cancel(@Parameter(description = "Order id") @PathVariable UUID id,
 			@RequestBody(required = false) CancelOrderRequest request) {
@@ -90,6 +94,8 @@ class OrderController {
 	@Operation(summary = "Complete an order", description = "Only `CONFIRMED` orders can be completed.")
 	@ApiErrorResponses.NotFound
 	@ApiErrorResponses.RuleViolation
+	@Retryable(includes = OptimisticLockingFailureException.class, maxRetries = 3, delay = 50, jitter = 25,
+			multiplier = 2)
 	@PostMapping("/{id}/complete")
 	OrderView complete(@Parameter(description = "Order id") @PathVariable UUID id) {
 		return orders.complete(id);

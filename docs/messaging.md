@@ -7,7 +7,7 @@
 | `shop.catalog.products.v1` | catalog-service | productId | `ProductRegistered`, `ProductPriceChanged`, `ProductDiscontinued` | orders, inventory |
 | `shop.orders.orders.v1` | orders-service | orderId | `OrderPlaced`, `OrderConfirmed`, `OrderRejected`, `OrderCancelled`, `OrderCompleted` | inventory |
 | `shop.inventory.reservations.v1` | inventory-service | orderId | `StockReserved`, `StockReservationFailed` | orders |
-| `<topic>.<service>-dlt` | the consuming service | as source | records that failed 3 times | operators |
+| `<topic>.<service>-dlt` | the consuming service | as source | records that failed 4 retries, or failed permanently at once | operators |
 
 Names are constants in `com.example.platform.events.Topics`. Topics are created by the services at startup
 (`NewTopic` beans, 3 partitions, replication factor from `shop.kafka.replicas`); broker auto-creation is disabled.
@@ -64,8 +64,11 @@ order.pullDomainEvents().forEach(events::publishEvent);   // Spring ApplicationE
    ```
    (Selection by type, because the event classes live in a library outside the application package, where the
    default `@Externalized` lookup does not apply.)
-3. The row is marked completed once Kafka acknowledged (`acks=all`, idempotent producer). If sending fails, the row
-   stays incomplete and is resubmitted on restart.
+3. The row is marked completed once Kafka acknowledged (`acks=all`, idempotent producer). If sending fails (the
+   producer gives up after `delivery.timeout.ms` = 30 s), the row is marked failed. `OutboxResubmission`
+   (`adapter/out/messaging`) resubmits failed rows older than 1 minute every minute, and on restart they are
+   resubmitted too. Rows stuck in progress, e.g. because the instance died mid-send, are marked failed after 5 minutes
+   (`spring.modulith.events.staleness.*`) and then resubmitted the same way ([ADR-0016](adr/0016-resilience.md)).
 
 Spring Modulith 2.1 can also hand externalization to Namastack Outbox or JobRunr for scheduled retries and
 stronger delivery guarantees – a drop-in upgrade if the restart-based resubmission is not enough.
@@ -92,8 +95,11 @@ class OrderEventsListener {
   restricted to the contract packages (`spring.json.trusted.packages`). `@KafkaHandler` dispatches by type.
 * **Idempotency (inbox):** `IdempotentConsumer` inserts the `eventId` into `inbox_processed_events` and skips known
   ids. Because it shares the transaction with the use case, either both commit or neither does.
-* **Errors:** `DefaultErrorHandler` retries 3× (1 s apart), then `DeadLetterPublishingRecoverer` writes to
-  `<topic>.<service>-dlt` (per consuming service, so orders' and inventory's dead letters never mix).
+* **Errors:** `DefaultErrorHandler` retries up to 4× with exponential backoff (1 s, 2 s, 4 s, 8 s), each time in a
+  new transaction, then `DeadLetterPublishingRecoverer` writes to `<topic>.<service>-dlt` (per consuming service, so
+  orders' and inventory's dead letters never mix). Failures a retry cannot fix (`DomainException`,
+  `ResourceNotFoundException`, `IllegalArgumentException`, deserialization errors) are dead-lettered at once
+  ([ADR-0016](adr/0016-resilience.md)).
 * **Ordering:** one partition is processed sequentially; keys keep each aggregate's events in one partition.
 
 ## Contract evolution rules

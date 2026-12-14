@@ -19,7 +19,9 @@ import jakarta.validation.constraints.Positive;
 import jakarta.validation.constraints.PositiveOrZero;
 import jakarta.validation.constraints.Size;
 
+import org.springframework.dao.OptimisticLockingFailureException;
 import org.springframework.http.ResponseEntity;
+import org.springframework.resilience.annotation.Retryable;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -94,6 +96,8 @@ class ProductController {
 	@ApiErrorResponses.BadRequest
 	@ApiErrorResponses.NotFound
 	@ApiErrorResponses.RuleViolation
+	@Retryable(includes = OptimisticLockingFailureException.class, maxRetries = 3, delay = 50, jitter = 25,
+			multiplier = 2)
 	@PutMapping("/{id}/price")
 	ProductView changePrice(@Parameter(description = "Product id") @PathVariable UUID id,
 			@Valid @RequestBody ChangePriceRequest request) {
@@ -103,6 +107,8 @@ class ProductController {
 	@Operation(summary = "Discontinue a product",
 			description = "Irreversible and idempotent. The product can no longer be ordered or repriced.")
 	@ApiErrorResponses.NotFound
+	@Retryable(includes = OptimisticLockingFailureException.class, maxRetries = 3, delay = 50, jitter = 25,
+			multiplier = 2)
 	@PostMapping("/{id}/discontinue")
 	ProductView discontinue(@Parameter(description = "Product id") @PathVariable UUID id) {
 		return products.discontinue(id);
