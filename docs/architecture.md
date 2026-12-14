@@ -4,7 +4,7 @@
 
 | Service | Bounded context | Owns (database) | Publishes (topic) | Consumes |
 |---|---|---|---|---|
-| **catalog-service** | Product Catalog | products | `shop.catalog.products.v1` | – |
+| **catalog-service** | Product Catalog | products, category tree | `shop.catalog.products.v1` | – |
 | **orders-service** | Ordering | orders, order lines, **product replica** | `shop.orders.orders.v1` | catalog products, inventory reservations |
 | **inventory-service** | Inventory | stock items, reservations | `shop.inventory.reservations.v1` | catalog products, orders |
 

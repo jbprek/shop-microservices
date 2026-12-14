@@ -25,12 +25,30 @@ for url in "$CATALOG" "$ORDERS" "$INVENTORY"; do
   wait_for "$url" "curl -sf $url/actuator/health"
 done
 
-SKU="MUG-$(date +%s)"
+RUN=$(date +%s)
+SKU="MUG-$RUN"
 
-step "Catalog: register product $SKU"
+# create_category <name> [parentId]: prints the new category's id. Names carry the run id: siblings must be unique.
+create_category() {
+  local parent=${2:+\"$2\"}
+  curl -sf -X POST "$CATALOG/api/categories" -H 'Content-Type: application/json' \
+    -d "{\"name\":\"$1 $RUN\",\"parentId\":${parent:-null}}" | jq -r .id
+}
+
+step "Catalog: create category path Home > Kitchen > Mugs"
+HOME_ID=$(create_category "Home")
+KITCHEN_ID=$(create_category "Kitchen" "$HOME_ID")
+MUGS_ID=$(create_category "Mugs" "$KITCHEN_ID")
+curl -sf "$CATALOG/api/categories/$MUGS_ID" | jq -r .pathName
+
+step "Catalog: register product $SKU in the leaf category Mugs"
 PRODUCT_ID=$(curl -sf -X POST "$CATALOG/api/products" -H 'Content-Type: application/json' \
-  -d "{\"sku\":\"$SKU\",\"name\":\"Coffee mug\",\"price\":4.50,\"currency\":\"EUR\"}" | jq -r .id)
+  -d "{\"sku\":\"$SKU\",\"name\":\"Coffee mug\",\"price\":4.50,\"currency\":\"EUR\",\"categoryId\":\"$MUGS_ID\",
+       \"imageUrl\":\"https://cdn.example.com/img/mug.jpg\",\"description\":\"Stoneware mug, 350 ml\"}" | jq -r .id)
 echo "productId=$PRODUCT_ID"
+
+step "Catalog: list products under Home (includes all categories below it)"
+curl -sf "$CATALOG/api/products?categoryId=$HOME_ID" | jq -r '.[] | "\(.sku)  \(.categoryPathName)"'
 
 step "Inventory: wait until ProductRegistered arrived, then receive 5 units"
 wait_for "inventory tracks product" "curl -sf $INVENTORY/api/inventory/$PRODUCT_ID"

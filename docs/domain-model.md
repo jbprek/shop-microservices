@@ -4,7 +4,10 @@
 
 | Term | Service | Meaning |
 |---|---|---|
-| **Product** | catalog | Something we sell: SKU, name, list price, active/discontinued |
+| **Product** | catalog | Something we sell: SKU, name, list price, leaf category, image URL, description, active/discontinued |
+| **Category** | catalog | A node in the category tree, e.g. `Mouse` in `Hardware > Peripherals > Input devices > Mouse` |
+| **Root / leaf category** | catalog | A category without a parent / without children. Products belong to leaf categories only |
+| **Category path** | catalog | The categories from the root down to a category, shown as `Hardware > Peripherals > Mouse` |
 | **Product replica** | orders | Orders' local, eventually consistent copy of name, price and orderability |
 | **Order** | orders | A customer's request for products, with prices captured at placement |
 | **Placed / Confirmed / Rejected** | orders | Waiting for stock / stock reserved / stock missing |
@@ -19,11 +22,11 @@ Building blocks are marked with jMolecules **annotations**, not by implementing 
 
 | Concept | Annotation | Examples |
 |---|---|---|
-| Aggregate root | `@AggregateRoot`, id field `@Identity` | `Product`, `Order`, `StockItem` |
+| Aggregate root | `@AggregateRoot`, id field `@Identity` | `Product`, `Category`, `Order`, `StockItem` |
 | Entity | `@Entity`, id field `@Identity` | `OrderLine` |
-| Identifier | `@ValueObject` (a record wrapping a UUID) | `ProductId`, `OrderId`, `OrderLineId`, `StockItemId` |
-| Value object | `@ValueObject` | `Money`, `Sku`, `Quantity`, `CustomerId`, `ProductRef`, `PricedItem` |
-| Repository | `@Repository` (on the secondary port) | `Products`, `Orders`, `StockItems` |
+| Identifier | `@ValueObject` (a record wrapping a UUID) | `ProductId`, `CategoryId`, `OrderId`, `OrderLineId`, `StockItemId` |
+| Value object | `@ValueObject` | `Money`, `Sku`, `ImageUrl`, `Quantity`, `CustomerId`, `ProductRef`, `PricedItem` |
+| Repository | `@Repository` (on the secondary port) | `Products`, `Categories`, `Orders`, `StockItems` |
 | Domain service | `@Service` | `StockAllocation` |
 | Domain / integration event | `@DomainEvent` (each record also implements `IntegrationEvent`) | all contract events |
 
@@ -38,11 +41,50 @@ Aggregates record **integration events** directly (from the contracts library) �
 Invariants: non-blank name (≤ 200), SKU format `[A-Z0-9-]{3,32}` and unique, price present; a discontinued product
 cannot be repriced; discontinuing is idempotent.
 
+Every product belongs to exactly one **leaf** category, referenced by `CategoryId`. Only that leaf is stored, e.g.
+`Mouse`; its ancestors come from the category tree. The application service checks that the category exists and has no
+children, because the aggregate cannot see the tree. Image URL (absolute `http`/`https`, ≤ 2048) and description
+(≤ 4000) are optional and set at registration only.
+
 | Behaviour | Event (only if state changed) |
 |---|---|
 | `register` | `ProductRegistered` (full state) |
 | `changePrice` | `ProductPriceChanged` |
 | `discontinue` | `ProductDiscontinued` |
+
+Category, image URL and description stay inside the catalog: the events carry no catalog-only data (see
+[ADR-0013](adr/0013-category-tree.md)).
+
+## Category and CategoryHierarchy (catalog-service)
+
+`Category` is a node of a tree of any depth: `id`, `name`, `parentId` (`null` for a root). Created with
+`Category.root(name)` or `Category.childOf(parent, name)`; the parent never changes, so the tree cannot contain a
+cycle.
+
+```mermaid
+flowchart TD
+    H[Hardware] --> P[Peripherals]
+    P --> I[Input devices]
+    I --> M[Mouse]
+    I --> K[Keyboard]
+    P --> MO[Monitors]
+    S[Software]
+```
+
+Invariants:
+
+* non-blank name (≤ 100), unique among its siblings ignoring case (checked by the application service);
+* products sit on leaf categories only. To keep that true, a category that already has products cannot get
+  children. An empty leaf can still be split further.
+
+`CategoryHierarchy` is a read-only view of the whole tree, built from all categories once per use case. It is not an
+aggregate:
+
+* `pathTo(id)` gives the categories from the root down to `id`. The views show it as `categoryPath` (id + name per
+  step) and `categoryPathName` (`Hardware > Peripherals > Input devices > Mouse`).
+* `subtreeOf(id)` gives `id` and every category below it. `GET /api/products?categoryId=…` uses it, so searching
+  `Peripherals` also finds products in `Mouse`.
+* `isLeaf(id)` tells whether a category has no children.
 
 ## Order (orders-service)
 
@@ -79,5 +121,6 @@ Unknown products count as zero stock, so an order for them is rejected rather th
 
 ## Cross-aggregate and cross-service references
 
-Always by identity: `OrderLine.product` is a `ProductRef(UUID)`; reservations are keyed by order `UUID`.
+Always by identity: `OrderLine.product` is a `ProductRef(UUID)`; `Product.categoryId` and `Category.parentId` are
+`CategoryId`s; reservations are keyed by order `UUID`.
 Across services identities are UUIDs generated by the owning service.

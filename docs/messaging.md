@@ -19,7 +19,7 @@ All events implement `IntegrationEvent` (`eventId`, `occurredAt`, `partitionKey(
 
 | Event | Fields | Consumer reaction |
 |---|---|---|
-| `ProductRegistered` | productId, sku, name, price, currency | orders: create replica · inventory: start tracking |
+| `ProductRegistered` | productId, sku, name, price, currency (no category, image or description: catalog-only, [ADR-0013](adr/0013-category-tree.md)) | orders: create replica · inventory: start tracking |
 | `ProductPriceChanged` | productId, price, currency | orders: update replica price |
 | `ProductDiscontinued` | productId | orders: replica not orderable |
 | `OrderPlaced` | orderId, customerId, items[productId, quantity], total, currency | inventory: reserve all or nothing, reply |

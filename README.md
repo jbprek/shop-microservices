@@ -47,14 +47,14 @@ Requirements: Docker (with Compose). JDK 21 + Maven 3.9 only if you want to buil
 
 ```bash
 docker compose up --build -d      # builds the 3 images inside Docker and starts everything
-./scripts/smoke-test.sh           # walks through the whole flow (needs curl + jq)
+./scripts/smoke-test.sh           # walks through the whole flow: categories, product, stock, orders (needs curl + jq)
 docker compose --profile tools up -d   # optional: Kafka UI on http://localhost:8090
 docker compose down -v            # stop and remove data
 ```
 
 | Service | API | Swagger UI | Database (host port) |
 |---|---|---|---|
-| catalog-service | http://localhost:8081/api/products | http://localhost:8081/swagger-ui.html | 5433 |
+| catalog-service | http://localhost:8081/api/products, http://localhost:8081/api/categories | http://localhost:8081/swagger-ui.html | 5433 |
 | orders-service | http://localhost:8082/api/orders | http://localhost:8082/swagger-ui.html | 5434 |
 | inventory-service | http://localhost:8083/api/inventory | http://localhost:8083/swagger-ui.html | 5435 |
 | Kafka | `localhost:29092` | | |
@@ -73,6 +73,42 @@ JPA entities (`entity` packages), DTOs (`dto` packages) and the integration even
 
 Run a single service from the IDE against the Compose infrastructure:
 `docker compose up -d kafka orders-db`, then start `OrdersServiceApplication` (defaults point to `localhost`).
+
+---
+
+## The catalog: products in a category tree
+
+Categories form a tree of any depth. Every product belongs to exactly one **leaf** category (one with no children);
+only that leaf is stored, and the full path is derived. A category that already has products cannot get children.
+See [ADR-0013](docs/adr/0013-category-tree.md).
+
+```bash
+# Hardware > Peripherals > Mouse
+curl -X POST localhost:8081/api/categories -H 'Content-Type: application/json' -d '{"name":"Hardware"}'
+curl -X POST localhost:8081/api/categories -H 'Content-Type: application/json' -d '{"name":"Peripherals","parentId":"<hardware-id>"}'
+curl -X POST localhost:8081/api/categories -H 'Content-Type: application/json' -d '{"name":"Mouse","parentId":"<peripherals-id>"}'
+
+curl -X POST localhost:8081/api/products -H 'Content-Type: application/json' -d '{
+  "sku":"MOUSE-001", "name":"Wireless mouse", "price":24.90, "currency":"EUR", "categoryId":"<mouse-id>",
+  "imageUrl":"https://cdn.example.com/img/mouse-001.jpg", "description":"2.4 GHz, 3 buttons" }'
+```
+
+A product response carries the path as data and as text:
+
+```json
+"categoryId": "<mouse-id>",
+"categoryPath": [ {"id": "<hardware-id>", "name": "Hardware"}, {"id": "<peripherals-id>", "name": "Peripherals"},
+                  {"id": "<mouse-id>", "name": "Mouse"} ],
+"categoryPathName": "Hardware > Peripherals > Mouse"
+```
+
+| Request | Result |
+|---|---|
+| `GET /api/categories`, `GET /api/categories/{id}` | categories, each with `path` and `pathName` |
+| `GET /api/categories/{id}/children` | the direct children of a category |
+| `GET /api/products?categoryId={id}` | products in that category **or any category below it** (`Hardware` finds the mouse) |
+
+Category, image URL and description stay inside the catalog; the product events do not carry them.
 
 ---
 
@@ -109,7 +145,7 @@ shop-microservices/
 │   ├── shop-shared-kernel/         Money, DomainException, ResourceNotFoundException
 │   └── shop-event-contracts/       integration events (records) + topic names
 ├── services/
-│   ├── catalog-service/            com.example.shop.catalog.{domain,application,port,adapter}
+│   ├── catalog-service/            com.example.shop.catalog.{domain,application,port,adapter} + category tree
 │   ├── orders-service/             … + product replica, saga replies
 │   └── inventory-service/          … + StockAllocation domain service
 ├── Dockerfile                      one multi-stage Dockerfile, SERVICE build arg
