@@ -16,7 +16,7 @@ class OpenApiConfiguration {
 				.title("Catalog Service API")
 				.version("v1")
 				.description("""
-						Product Catalog bounded context – what we sell and at which list price.
+						Product Catalog bounded context – what we sell, how it is categorised and at which list price.
 
 						Every change is also published to Kafka topic `shop.catalog.products.v1` \
 						(ProductRegistered, ProductPriceChanged, ProductDiscontinued). \

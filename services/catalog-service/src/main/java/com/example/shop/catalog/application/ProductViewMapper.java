@@ -16,5 +16,8 @@ interface ProductViewMapper {
 	@Mapping(target = "sku", source = "sku.value")
 	@Mapping(target = "price", source = "price.amount")
 	@Mapping(target = "currency", source = "price.currency")
+	@Mapping(target = "categoryId", source = "categoryId.value")
+	@Mapping(target = "subcategoryId", source = "subcategoryId.value")
+	@Mapping(target = "imageUrl", source = "imageUrl.value")
 	ProductView toView(Product product);
 }

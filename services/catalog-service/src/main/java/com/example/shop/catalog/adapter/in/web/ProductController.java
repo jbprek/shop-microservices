@@ -24,10 +24,12 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import com.example.shop.catalog.port.in.dto.ChangePriceCommand;
 import com.example.shop.catalog.port.in.ProductManagement;
+import com.example.shop.catalog.port.in.dto.ProductSearchQuery;
 import com.example.shop.catalog.port.in.dto.ProductView;
 import com.example.shop.catalog.port.in.dto.RegisterProductCommand;
 
@@ -53,15 +55,23 @@ class ProductController {
 	ResponseEntity<ProductView> register(@Valid @RequestBody RegisterProductRequest request) {
 
 		var product = products.register(
-				new RegisterProductCommand(request.sku(), request.name(), request.price(), request.currency()));
+				new RegisterProductCommand(request.sku(), request.name(), request.price(), request.currency(),
+						request.categoryId(), request.subcategoryId(), request.imageUrl(), request.description()));
 
 		return ResponseEntity.created(URI.create("/api/products/" + product.id())).body(product);
 	}
 
-	@Operation(summary = "List all products")
+	@Operation(summary = "List products",
+			description = "Without filters all products. `categoryId` lists a category including all its "
+					+ "subcategories; `subcategoryId` lists only that subcategory (if `categoryId` is also given, it "
+					+ "must be the subcategory's parent).")
+	@ApiErrorResponses.NotFound
+	@ApiErrorResponses.RuleViolation
 	@GetMapping
-	List<ProductView> all() {
-		return products.findAll();
+	List<ProductView> all(
+			@Parameter(description = "Top-level category id") @RequestParam(required = false) UUID categoryId,
+			@Parameter(description = "Subcategory id") @RequestParam(required = false) UUID subcategoryId) {
+		return products.search(new ProductSearchQuery(categoryId, subcategoryId));
 	}
 
 	@Operation(summary = "Get a product")
@@ -97,7 +107,13 @@ class ProductController {
 					example = "MUG-001") @NotBlank String sku,
 			@Schema(example = "Coffee mug") @NotBlank @Size(max = 200) String name,
 			@Schema(example = "4.50") @NotNull @Positive BigDecimal price,
-			@Schema(description = "ISO 4217 code", example = "EUR") @NotBlank @Size(min = 3, max = 3) String currency) {}
+			@Schema(description = "ISO 4217 code", example = "EUR") @NotBlank @Size(min = 3, max = 3) String currency,
+			@Schema(description = "Top-level category id (optional)") UUID categoryId,
+			@Schema(description = "Subcategory id (optional); requires categoryId and must be its child")
+			UUID subcategoryId,
+			@Schema(description = "Absolute http(s) URL of the product image",
+					example = "https://cdn.example.com/img/mug-001.jpg") @Size(max = 2048) String imageUrl,
+			@Schema(example = "Stoneware mug, 350 ml, dishwasher safe.") @Size(max = 4000) String description) {}
 
 	@Schema(name = "ChangePriceRequest")
 	record ChangePriceRequest(

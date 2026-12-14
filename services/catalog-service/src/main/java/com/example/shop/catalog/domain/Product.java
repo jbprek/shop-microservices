@@ -24,6 +24,9 @@ import com.example.platform.kernel.Money;
  * Invariants:
  * <ul>
  * <li>A product always has a SKU, a non-blank name (max. 200 chars) and a price.</li>
+ * <li>Category, subcategory, image URL and description are optional; a description is at most 4000 chars.</li>
+ * <li>A subcategory is only set together with its (top-level) category. That it really is a child of the category
+ * is checked by the application service, which can load both categories.</li>
  * <li>A discontinued product cannot be repriced.</li>
  * <li>Discontinuing is irreversible and idempotent.</li>
  * </ul>
@@ -40,6 +43,10 @@ public class Product {
 	private final String name;
 	private Money price;
 	private ProductStatus status;
+	private final CategoryId categoryId;
+	private final CategoryId subcategoryId;
+	private final ImageUrl imageUrl;
+	private final String description;
 
 	@Getter(AccessLevel.NONE) // exposed only through pullDomainEvents()
 	private final List<IntegrationEvent> domainEvents = new ArrayList<>();
@@ -48,18 +55,34 @@ public class Product {
 	 * Reconstitutes a product from its persisted state, checking its invariants. Records no events: use the
 	 * intention-revealing factory to create a new product.
 	 */
-	public Product(ProductId id, Sku sku, String name, Money price, ProductStatus status) {
+	public Product(ProductId id, Sku sku, String name, Money price, ProductStatus status, CategoryId categoryId,
+			CategoryId subcategoryId, ImageUrl imageUrl, String description) {
 
 		this.id = Objects.requireNonNull(id, "Id must not be null");
 		this.sku = Objects.requireNonNull(sku, "SKU must not be null");
 		this.name = validName(name);
 		this.price = Objects.requireNonNull(price, "Price must not be null");
 		this.status = Objects.requireNonNull(status, "Status must not be null");
+
+		if (subcategoryId != null && categoryId == null) {
+			throw new DomainException("A subcategory requires its category");
+		}
+
+		this.categoryId = categoryId;
+		this.subcategoryId = subcategoryId;
+		this.imageUrl = imageUrl;
+		this.description = validDescription(description);
 	}
 
 	public static Product register(Sku sku, String name, Money price, Instant now) {
+		return register(sku, name, price, null, null, null, null, now);
+	}
 
-		var product = new Product(ProductId.newId(), sku, name, price, ProductStatus.ACTIVE);
+	public static Product register(Sku sku, String name, Money price, CategoryId categoryId,
+			CategoryId subcategoryId, ImageUrl imageUrl, String description, Instant now) {
+
+		var product = new Product(ProductId.newId(), sku, name, price, ProductStatus.ACTIVE, categoryId,
+				subcategoryId, imageUrl, description);
 		product.domainEvents.add(ProductRegistered.of(product.id.value(), sku.value(), product.name, price.amount(),
 				price.currencyCode(), now));
 
@@ -115,5 +138,20 @@ public class Product {
 		}
 
 		return name.strip();
+	}
+
+	private static String validDescription(String description) {
+
+		if (description == null || description.isBlank()) {
+			return null;
+		}
+
+		var stripped = description.strip();
+
+		if (stripped.length() > 4000) {
+			throw new IllegalArgumentException("Product description must not exceed 4000 characters");
+		}
+
+		return stripped;
 	}
 }

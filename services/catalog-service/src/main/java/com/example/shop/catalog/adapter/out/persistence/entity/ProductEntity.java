@@ -40,6 +40,17 @@ public class ProductEntity {
 	@Column(nullable = false, length = 20)
 	private String status;
 
+	/** Top-level category; plain id, the category is a separate aggregate. */
+	private UUID categoryId;
+
+	private UUID subcategoryId;
+
+	@Column(length = 2048)
+	private String imageUrl;
+
+	@Column(length = 4000)
+	private String description;
+
 	/** Optimistic locking; {@code null} marks a new entity for Spring Data. */
 	@Version
 	@Getter(AccessLevel.NONE)

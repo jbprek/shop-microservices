@@ -6,6 +6,7 @@ import java.util.Optional;
 import org.springframework.stereotype.Component;
 
 import com.example.shop.catalog.adapter.out.persistence.entity.ProductEntity;
+import com.example.shop.catalog.domain.CategoryId;
 import com.example.shop.catalog.domain.Product;
 import com.example.shop.catalog.domain.ProductId;
 import com.example.shop.catalog.domain.Sku;
@@ -53,6 +54,22 @@ class JpaProducts implements Products {
 	@Override
 	public List<Product> findAll() {
 		return repository.findAll().stream().map(mapper::toDomain).toList();
+	}
+
+	@Override
+	public List<Product> findBy(CategoryId categoryId, CategoryId subcategoryId) {
+
+		List<ProductEntity> entities;
+
+		if (subcategoryId != null) {
+			entities = repository.findBySubcategoryId(subcategoryId.value());
+		} else if (categoryId != null) {
+			entities = repository.findByCategoryId(categoryId.value());
+		} else {
+			entities = repository.findAll();
+		}
+
+		return entities.stream().map(mapper::toDomain).toList();
 	}
 
 }

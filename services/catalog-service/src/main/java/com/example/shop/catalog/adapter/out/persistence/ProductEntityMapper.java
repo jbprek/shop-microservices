@@ -8,6 +8,8 @@ import org.mapstruct.MappingTarget;
 
 import com.example.platform.kernel.Money;
 import com.example.shop.catalog.adapter.out.persistence.entity.ProductEntity;
+import com.example.shop.catalog.domain.CategoryId;
+import com.example.shop.catalog.domain.ImageUrl;
 import com.example.shop.catalog.domain.Product;
 import com.example.shop.catalog.domain.ProductId;
 import com.example.shop.catalog.domain.Sku;
@@ -22,6 +24,9 @@ interface ProductEntityMapper {
 	@Mapping(target = "sku", source = "sku.value")
 	@Mapping(target = "price", source = "price.amount")
 	@Mapping(target = "currency", source = "price.currency")
+	@Mapping(target = "categoryId", source = "categoryId.value")
+	@Mapping(target = "subcategoryId", source = "subcategoryId.value")
+	@Mapping(target = "imageUrl", source = "imageUrl.value")
 	void copyState(Product product, @MappingTarget ProductEntity entity);
 
 	/** Reconstitutes the product; records no events. */
@@ -30,6 +35,14 @@ interface ProductEntityMapper {
 
 	default ProductId productId(UUID id) {
 		return new ProductId(id);
+	}
+
+	default CategoryId categoryId(UUID id) {
+		return id == null ? null : new CategoryId(id);
+	}
+
+	default ImageUrl imageUrl(String url) {
+		return url == null ? null : new ImageUrl(url);
 	}
 
 	default Sku sku(String sku) {
