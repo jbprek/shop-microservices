@@ -4,10 +4,10 @@ import java.time.Duration;
 import java.time.Instant;
 import java.util.concurrent.atomic.AtomicReference;
 
+import lombok.extern.slf4j.Slf4j;
+
 import jakarta.servlet.http.HttpServletResponse;
 
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Component;
 import org.springframework.web.context.request.RequestContextHolder;
@@ -24,12 +24,12 @@ import org.springframework.web.servlet.function.ServerResponse;
  * Fails open: if the bucket store is unavailable, requests pass without limiting. Losing rate limiting is preferred to
  * losing the API. (Spring Cloud Gateway's own {@code Bucket4jFilterFunctions.rateLimit} fails the request instead.)
  */
+@Slf4j
 @Component
 class RateLimitFilter implements HandlerFilterFunction<ServerResponse, ServerResponse> {
 
 	static final String REMAINING = "X-RateLimit-Remaining";
 
-	private static final Logger log = LoggerFactory.getLogger(RateLimitFilter.class);
 	private static final Duration WARNING_INTERVAL = Duration.ofSeconds(30);
 
 	private final ClientRateLimiter limiter;

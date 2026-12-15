@@ -3,8 +3,8 @@ package com.example.shop.orders.application;
 import java.math.BigDecimal;
 import java.util.UUID;
 
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
+import lombok.extern.slf4j.Slf4j;
+
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -17,11 +17,10 @@ import com.example.shop.orders.port.out.ProductReplicas;
  * Maintains the local product replica. All operations are idempotent upserts, and catalog events for one product
  * arrive in order (same Kafka partition), so replaying events is safe.
  */
+@Slf4j
 @Service
 @Transactional
 class ProductReplicaService implements ProductCatalogSync {
-
-	private static final Logger log = LoggerFactory.getLogger(ProductReplicaService.class);
 
 	private final ProductReplicas replicas;
 

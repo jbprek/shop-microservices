@@ -3,8 +3,8 @@ package com.example.shop.inventory.application;
 import java.util.ArrayList;
 import java.util.List;
 
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
+import lombok.extern.slf4j.Slf4j;
+
 import org.springframework.dao.OptimisticLockingFailureException;
 import org.springframework.stereotype.Service;
 
@@ -21,10 +21,9 @@ import com.example.shop.inventory.port.in.dto.StockImportRow;
  * Applies a stock import row by row through {@link InventoryManagement#recount}. Deliberately not transactional:
  * each row runs in its own transaction, so one bad row neither rolls back nor blocks the rest (docs/adr/0019).
  */
+@Slf4j
 @Service
 class StockImportService implements StockImport {
-
-	private static final Logger log = LoggerFactory.getLogger(StockImportService.class);
 
 	/** A recount that collides with a concurrent reservation of the same product is simply tried again. */
 	private static final int ATTEMPTS = 3;

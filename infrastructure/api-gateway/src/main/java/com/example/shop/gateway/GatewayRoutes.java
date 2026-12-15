@@ -6,8 +6,8 @@ import static org.springframework.cloud.gateway.server.mvc.handler.GatewayRouter
 import static org.springframework.cloud.gateway.server.mvc.handler.HandlerFunctions.http;
 import static org.springframework.web.servlet.function.RequestPredicates.path;
 
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
+import lombok.extern.slf4j.Slf4j;
+
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.http.HttpHeaders;
@@ -30,10 +30,9 @@ import org.springframework.web.servlet.function.ServerResponse;
  * Filters wrap each other in the order they are added, the first being the outermost: error mapping, then rate
  * limiting, then load balancing.
  */
+@Slf4j
 @Configuration(proxyBeanMethods = false)
 class GatewayRoutes {
-
-	private static final Logger log = LoggerFactory.getLogger(GatewayRoutes.class);
 
 	private final RateLimitFilter rateLimit;
 

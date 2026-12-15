@@ -5,8 +5,8 @@ import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
+import lombok.extern.slf4j.Slf4j;
+
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -20,11 +20,10 @@ import com.example.shop.inventory.port.in.dto.StockRequest;
 import com.example.shop.inventory.port.in.dto.StockView;
 import com.example.shop.inventory.port.out.StockItems;
 
+@Slf4j
 @Service
 @Transactional
 class InventoryService implements InventoryManagement {
-
-	private static final Logger log = LoggerFactory.getLogger(InventoryService.class);
 
 	private final StockItems stockItems;
 	private final ApplicationEventPublisher events;

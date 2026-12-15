@@ -6,8 +6,8 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Objects;
 
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
+import lombok.extern.slf4j.Slf4j;
+
 import org.springframework.dao.OptimisticLockingFailureException;
 import org.springframework.stereotype.Service;
 
@@ -28,10 +28,9 @@ import com.example.shop.catalog.port.in.dto.RegisterProductCommand;
  * in its own transaction and publishes its own events, so one bad row neither rolls back nor blocks the rest, and a
  * large file never holds one long transaction (docs/adr/0019).
  */
+@Slf4j
 @Service
 class CatalogImportService implements CatalogImport {
-
-	private static final Logger log = LoggerFactory.getLogger(CatalogImportService.class);
 
 	private static final String ACTIVE = "ACTIVE";
 	private static final String DISCONTINUED = "DISCONTINUED";

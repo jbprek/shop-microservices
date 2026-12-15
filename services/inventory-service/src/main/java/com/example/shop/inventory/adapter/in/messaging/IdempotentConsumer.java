@@ -2,8 +2,8 @@ package com.example.shop.inventory.adapter.in.messaging;
 
 import java.time.Clock;
 
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
+import lombok.extern.slf4j.Slf4j;
+
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
@@ -19,10 +19,9 @@ import com.example.shop.inventory.adapter.in.messaging.entity.ProcessedEvent;
  * Requires an active transaction ({@link Propagation#MANDATORY}) so the inbox entry commits or rolls back together
  * with the business change.
  */
+@Slf4j
 @Component
 class IdempotentConsumer {
-
-	private static final Logger log = LoggerFactory.getLogger(IdempotentConsumer.class);
 
 	private final ProcessedEventRepository processed;
 	private final Clock clock;

@@ -4,8 +4,8 @@ import java.time.Clock;
 import java.util.List;
 import java.util.UUID;
 
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
+import lombok.extern.slf4j.Slf4j;
+
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -28,11 +28,10 @@ import com.example.shop.orders.port.out.ProductReplicas;
 /**
  * Order use cases (driven by REST) and the orders side of the reservation saga (driven by inventory events).
  */
+@Slf4j
 @Service
 @Transactional
 class OrderService implements OrderManagement, OrderFulfillment {
-
-	private static final Logger log = LoggerFactory.getLogger(OrderService.class);
 
 	private final Orders orders;
 	private final ProductReplicas products;

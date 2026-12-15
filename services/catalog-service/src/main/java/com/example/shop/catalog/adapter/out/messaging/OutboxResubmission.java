@@ -2,8 +2,8 @@ package com.example.shop.catalog.adapter.out.messaging;
 
 import java.time.Duration;
 
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
+import lombok.extern.slf4j.Slf4j;
+
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.modulith.events.IncompleteEventPublications;
 import org.springframework.modulith.events.ResubmissionOptions;
@@ -16,10 +16,9 @@ import org.springframework.stereotype.Component;
  * Spring Modulith's staleness check ({@code spring.modulith.events.staleness.*}) and are then picked up here as well.
  * Consumers deduplicate with their inbox, so a resubmitted event that had in fact arrived is harmless.
  */
+@Slf4j
 @Component
 class OutboxResubmission {
-
-	private static final Logger log = LoggerFactory.getLogger(OutboxResubmission.class);
 
 	private final IncompleteEventPublications publications;
 	private final Duration minAge;

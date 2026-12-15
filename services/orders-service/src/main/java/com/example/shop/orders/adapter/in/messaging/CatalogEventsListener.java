@@ -1,7 +1,7 @@
 package com.example.shop.orders.adapter.in.messaging;
 
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
+import lombok.extern.slf4j.Slf4j;
+
 import org.springframework.kafka.annotation.KafkaHandler;
 import org.springframework.kafka.annotation.KafkaListener;
 import org.springframework.stereotype.Component;
@@ -17,11 +17,10 @@ import com.example.shop.orders.port.in.ProductCatalogSync;
  * Keeps the local product replica up to date from the catalog's topic. The payload type is resolved from the
  * message's type header, and each type is routed to its {@link KafkaHandler}.
  */
+@Slf4j
 @Component
 @KafkaListener(id = "orders-catalog-sync", groupId = "orders-service", topics = Topics.CATALOG_PRODUCTS)
 class CatalogEventsListener {
-
-	private static final Logger log = LoggerFactory.getLogger(CatalogEventsListener.class);
 
 	private final ProductCatalogSync catalog;
 	private final IdempotentConsumer inbox;

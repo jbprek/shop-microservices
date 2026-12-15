@@ -1,7 +1,7 @@
 package com.example.shop.inventory.adapter.in.messaging;
 
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
+import lombok.extern.slf4j.Slf4j;
+
 import org.springframework.kafka.annotation.KafkaHandler;
 import org.springframework.kafka.annotation.KafkaListener;
 import org.springframework.stereotype.Component;
@@ -14,11 +14,10 @@ import com.example.shop.inventory.port.in.InventoryManagement;
 /**
  * Starts tracking stock for every newly registered product. Other catalog events are irrelevant to inventory.
  */
+@Slf4j
 @Component
 @KafkaListener(id = "inventory-catalog-events", groupId = "inventory-service", topics = Topics.CATALOG_PRODUCTS)
 class CatalogEventsListener {
-
-	private static final Logger log = LoggerFactory.getLogger(CatalogEventsListener.class);
 
 	private final InventoryManagement inventory;
 	private final IdempotentConsumer inbox;

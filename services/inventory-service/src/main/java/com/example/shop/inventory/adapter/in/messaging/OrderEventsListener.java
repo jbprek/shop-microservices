@@ -1,7 +1,7 @@
 package com.example.shop.inventory.adapter.in.messaging;
 
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
+import lombok.extern.slf4j.Slf4j;
+
 import org.springframework.kafka.annotation.KafkaHandler;
 import org.springframework.kafka.annotation.KafkaListener;
 import org.springframework.stereotype.Component;
@@ -19,11 +19,10 @@ import com.example.shop.inventory.port.in.dto.StockRequest;
  * Events of one order arrive in order (message key = order id), so a cancellation is never processed before the
  * placement it refers to.
  */
+@Slf4j
 @Component
 @KafkaListener(id = "inventory-order-events", groupId = "inventory-service", topics = Topics.ORDERS)
 class OrderEventsListener {
-
-	private static final Logger log = LoggerFactory.getLogger(OrderEventsListener.class);
 
 	private final InventoryManagement inventory;
 	private final IdempotentConsumer inbox;

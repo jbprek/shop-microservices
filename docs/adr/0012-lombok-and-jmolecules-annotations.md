@@ -23,6 +23,7 @@ as annotations (`org.jmolecules.ddd.annotation`, `org.jmolecules.event.annotatio
   * JavaBean names only, no fluent accessors: MapStruct depends on them. Root `lombok.config` holds the settings.
   * In the compiler's processor path Lombok runs before MapStruct, via `lombok-mapstruct-binding` (root `pom.xml`).
   * Lombok is a compile-time dependency only (`optional`, excluded from the Spring Boot jar).
+  * Loggers: `@Slf4j` (field `log`) instead of a hand-written `LoggerFactory.getLogger(...)` field.
 * **jMolecules annotations** replace the jMolecules types: `@AggregateRoot` and `@Entity` with `@Identity` on the id
   field, `@ValueObject` for value objects and for the id records, `@Repository` on the secondary ports, and
   `@DomainEvent` on each event record. `IntegrationEvent` stays the project's own interface (event id, time,

@@ -2,8 +2,8 @@ package com.example.shop.orders.adapter.in.messaging;
 
 import java.util.stream.Collectors;
 
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
+import lombok.extern.slf4j.Slf4j;
+
 import org.springframework.kafka.annotation.KafkaHandler;
 import org.springframework.kafka.annotation.KafkaListener;
 import org.springframework.stereotype.Component;
@@ -17,11 +17,10 @@ import com.example.shop.orders.port.in.OrderFulfillment;
 /**
  * Receives the inventory's replies in the reservation saga and confirms or rejects the order.
  */
+@Slf4j
 @Component
 @KafkaListener(id = "orders-reservation-outcomes", groupId = "orders-service", topics = Topics.INVENTORY_RESERVATIONS)
 class InventoryEventsListener {
-
-	private static final Logger log = LoggerFactory.getLogger(InventoryEventsListener.class);
 
 	private final OrderFulfillment fulfillment;
 	private final IdempotentConsumer inbox;
