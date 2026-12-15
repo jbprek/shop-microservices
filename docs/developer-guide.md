@@ -89,9 +89,13 @@ Each service's schema is owned by Flyway: `src/main/resources/db/migration` in t
 
 ### Add a new service
 
-1. Copy a service directory, rename package (`com.example.shop.<name>`), artifactId, port, datasource username/password.
+1. Copy a service directory, rename package (`com.example.shop.<name>`), artifactId and port. Keep the profile files
+   (`application-{dev,deployed,preprod,prod}.yml`) and the settings contract
+   ([configuration.md](configuration.md)); set `DB_USERNAME` / `DB_PASSWORD` in `application-dev.yml` to the new
+   role.
 2. Add it to the root `pom.xml` `<modules>`, `docker/docker-compose.yml` (service with
-   `image: shop/<name>-service:${SHOP_IMAGE_TAG:-latest}`, its own `SPRING_DATASOURCE_USERNAME/PASSWORD`, and
+   `image: shop/<name>-service:${SHOP_IMAGE_TAG:-latest}`, its own `DB_USERNAME` / `DB_PASSWORD`, a secret in
+   `docker/docker-compose.secrets.yml`, and
    `depends_on: kafka-init: { condition: service_completed_successfully }`), and `Topics`. Add its topic to `TOPICS`
    and the dead-letter topics of what it consumes to `DLT_TOPICS` in `docker/kafka/kafka-init.sh`.
    Keep the Avro settings of the Kafka section in `application.yml` and the `shop-event-avro` runtime dependency
@@ -151,6 +155,7 @@ are excluded as a whole. Keep logic out of these packages – it would go untest
 
 | Symptom | Likely cause | Check |
 |---|---|---|
+| `Required settings missing for profile(s) [prod, deployed]: …` at startup | a deployed profile without those env vars or secret files | [configuration.md](configuration.md); secret files must be named exactly like the setting |
 | Order stays `PLACED` | inventory-service down, or the `OrderPlaced` never left orders | inventory logs; `event_publication` rows with `completion_date IS NULL` in the `orders` schema |
 | `Unknown product` when ordering a new product | product replica not yet updated (eventual consistency) or orders not consuming | retry after a moment; consumer group lag of `orders-service` in kowl (http://localhost:8090) |
 | Records in `…-dlt` | listener failed after its retries, or failed permanently | DLT headers carry the exception; fix and replay |

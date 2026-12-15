@@ -20,8 +20,11 @@ Rules that hold for every service:
   ([ADR-0020](adr/0020-gateway-and-discovery.md)).
 * **No synchronous calls between services.** All collaboration goes through events, so each service stays available
   when the others are down (see §5).
-* **Independent deployability.** Services share only small libraries (shared kernel, event contracts, and the Avro
-  wire format `shop-event-avro`), versioned with the repository ([ADR-0008](adr/0008-shared-contracts-library.md)).
+* **Independent deployability.** Services share only small libraries (shared kernel, event contracts, the Avro
+  wire format `shop-event-avro`, and the startup settings check `shop-config-check`), versioned with the repository ([ADR-0008](adr/0008-shared-contracts-library.md)).
+* **One image, every environment.** dev, preprod and prod differ only in the Spring profile, env vars and secret
+  files; a missing setting stops startup ([ADR-0022](adr/0022-environments-and-configuration.md),
+  [configuration.md](configuration.md)).
 * **Data import through the use cases.** CSV imports (initial load, batch updates) call the same use cases as the
   REST API, so they publish the same events; stock is imported after the catalog
   ([ADR-0019](adr/0019-csv-data-import.md)).

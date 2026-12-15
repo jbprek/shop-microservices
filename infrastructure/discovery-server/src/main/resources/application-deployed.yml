@@ -1,0 +1,13 @@
+# Shared by the deployed environments (profile group of preprod and prod, see application.yml)
+
+logging:
+  structured:
+    format:
+      console: ecs
+
+eureka:
+  server:
+    # Keep the registry when many renewals go missing at once (e.g. a network partition) instead of evicting every
+    # instance; the dev setting (off) favours seeing stopped instances disappear quickly
+    enable-self-preservation: true
+    eviction-interval-timer-in-ms: 30000

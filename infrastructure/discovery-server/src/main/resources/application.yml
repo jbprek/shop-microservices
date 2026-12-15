@@ -1,13 +1,23 @@
+# Configuration per environment (docs/configuration.md, docs/adr/0022): this file holds what is the same everywhere.
+# Endpoints are placeholders without a default, so a deployed environment that lacks one does not start.
+# application-dev.yml supplies the local defaults; secrets can come from files in /run/secrets.
 spring:
   application:
     name: discovery-server
+  config:
+    import: optional:configtree:${SECRETS_DIR:/run/secrets/}
+  profiles:
+    default: dev
+    group:
+      preprod: deployed
+      prod: deployed
 
 server:
   port: 8761
 
 eureka:
   instance:
-    hostname: ${EUREKA_HOSTNAME:localhost}
+    hostname: ${EUREKA_HOSTNAME}
   client:
     # A single standalone registry: it neither registers with nor copies from a peer
     register-with-eureka: false
@@ -25,3 +35,6 @@ management:
     web:
       exposure:
         include: health,info
+
+# Settings without a default: startup stops, naming every one that is missing (platform/shop-config-check)
+shop.required-settings: EUREKA_HOSTNAME

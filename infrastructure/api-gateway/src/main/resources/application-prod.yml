@@ -1,0 +1,8 @@
+# Production (plus application-deployed.yml)
+
+# No Swagger UI in production; the services serve no API docs either (their application-prod.yml)
+springdoc:
+  api-docs:
+    enabled: false
+  swagger-ui:
+    enabled: false

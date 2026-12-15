@@ -1,0 +1,6 @@
+# Pre-production: like prod (application-deployed.yml), but with API docs and health details for testing
+
+management:
+  endpoint:
+    health:
+      show-details: always

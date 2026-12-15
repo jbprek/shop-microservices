@@ -3,3 +3,7 @@ target/
 *.iml
 .vscode/
 .DS_Store
+
+# Environment settings and secrets: only the templates are in git (config/environments/*.example)
+config/environments/*.env
+config/secrets/

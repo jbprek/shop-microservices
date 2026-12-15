@@ -1,0 +1,8 @@
+# Production (plus application-deployed.yml)
+
+# No API docs or Swagger UI in production
+springdoc:
+  api-docs:
+    enabled: false
+  swagger-ui:
+    enabled: false

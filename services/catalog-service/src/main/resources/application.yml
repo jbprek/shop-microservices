@@ -1,9 +1,21 @@
 server:
   port: 8081
 
+# Configuration per environment (docs/configuration.md, docs/adr/0022): this file holds what is the same everywhere.
+# Endpoints and credentials are placeholders without a default, so a deployed environment that lacks one does not
+# start. application-dev.yml supplies the local defaults; secrets can come from files in /run/secrets.
 spring:
   application:
     name: catalog-service
+  config:
+    # A file /run/secrets/DB_PASSWORD becomes the property DB_PASSWORD (Docker or Kubernetes secrets)
+    import: optional:configtree:${SECRETS_DIR:/run/secrets/}
+  profiles:
+    # dev unless SPRING_PROFILES_ACTIVE says otherwise (IDE, mvn spring-boot:run)
+    default: dev
+    group:
+      preprod: deployed
+      prod: deployed
   # Requests, @Async (outbox externalization), @Scheduled and Kafka listeners run on virtual threads (docs/adr/0021)
   threads:
     virtual:
@@ -13,15 +25,17 @@ spring:
       simple:
         # Virtual threads come without a pool, so nothing caps concurrent @Async tasks any more. Each event
         # externalization needs a database connection; a bulk import must not start hundreds at once and exhaust the
-        # pool (10). 8 = the size of the platform-thread pool used before.
+        # pool (DB_POOL_SIZE, 10). 8 = the size of the platform-thread pool used before.
         concurrency-limit: 8
-  # Database per service. Overridden in Docker Compose via SPRING_DATASOURCE_URL.
+  # Schema "catalog", owned by the role DB_USERNAME (docker/postgres/init.sql)
   datasource:
-    url: jdbc:postgresql://localhost:5433/shop   # schema "catalog", owned by this role (docker/postgres/init.sql)
-    username: catalog
-    password: catalog
+    url: ${DB_URL}
+    username: ${DB_USERNAME}
+    password: ${DB_PASSWORD}
     hikari:
-      connection-timeout: 2000  # ms; fail fast when the pool is exhausted or the database is down (default 30 s)
+      maximum-pool-size: ${DB_POOL_SIZE:10}
+      # ms; fail fast when the pool is exhausted or the database is down (default 30 s)
+      connection-timeout: ${DB_CONNECTION_TIMEOUT_MS:2000}
   jpa:
     hibernate:
       ddl-auto: validate      # the schema is owned by Flyway (db/migration); Hibernate only checks it
@@ -33,10 +47,17 @@ spring:
     problemdetails:
       enabled: true
   kafka:
-    bootstrap-servers: localhost:29092   # SPRING_KAFKA_BOOTSTRAP_SERVERS in Docker Compose
+    bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS}
     # Avro on the wire (docs/adr/0017). Read by the Confluent serializer and deserializer below.
     properties:
-      schema.registry.url: ${SCHEMA_REGISTRY_URL:http://localhost:8085}
+      # Off (PLAINTEXT) unless set: a secured cluster needs e.g. SASL_SSL, SCRAM-SHA-512 and the JAAS config (secret)
+      security.protocol: ${KAFKA_SECURITY_PROTOCOL:PLAINTEXT}
+      sasl.mechanism: ${KAFKA_SASL_MECHANISM:PLAIN}
+      sasl.jaas.config: ${KAFKA_SASL_JAAS_CONFIG:}
+      schema.registry.url: ${SCHEMA_REGISTRY_URL}
+      # URL: credentials, if any, from the URL itself. USER_INFO: from SCHEMA_REGISTRY_USER_INFO (user:password, secret)
+      basic.auth.credentials.source: ${SCHEMA_REGISTRY_AUTH_SOURCE:URL}
+      basic.auth.user.info: ${SCHEMA_REGISTRY_USER_INFO:}
       # The schemas are registered by docker/kafka/kafka-init.sh, not by the services: an event whose schema is not
       # registered fails to send instead of creating an unreviewed contract. Subjects: one per event type.
       auto.register.schemas: false
@@ -50,7 +71,7 @@ spring:
         enable.idempotence: true
         # Give up on a send after 30 s (default 2 min); the outbox marks the publication failed and
         # OutboxResubmission retries it
-        delivery.timeout.ms: 30000
+        delivery.timeout.ms: ${KAFKA_DELIVERY_TIMEOUT_MS:30000}
         request.timeout.ms: 10000
   modulith:
     events:
@@ -72,11 +93,11 @@ spring:
 shop:
   # Periodic retry of event publications that failed to reach Kafka (OutboxResubmission)
   outbox:
-    resubmit-interval: 1m
-    resubmit-min-age: 1m
-  # Bulkhead for product listings; keep it below the connection pool size (Hikari default: 10)
+    resubmit-interval: ${OUTBOX_RESUBMIT_INTERVAL:1m}
+    resubmit-min-age: ${OUTBOX_RESUBMIT_MIN_AGE:1m}
+  # Bulkhead for product listings; keep it below the connection pool size (DB_POOL_SIZE)
   bulkhead:
-    product-search: 8
+    product-search: ${PRODUCT_SEARCH_BULKHEAD:8}
 
 springdoc:
   swagger-ui:
@@ -91,7 +112,7 @@ eureka:
   client:
     enabled: ${EUREKA_ENABLED:true}
     service-url:
-      defaultZone: ${EUREKA_URL:http://localhost:8761/eureka/}
+      defaultZone: ${EUREKA_URL}
     fetch-registry: false
     healthcheck:
       enabled: true          # report the actuator health, so an instance that is DOWN gets no traffic
@@ -112,3 +133,10 @@ management:
     health:
       probes:
         enabled: true
+
+logging:
+  level:
+    com.example: ${LOG_LEVEL_SHOP:INFO}
+
+# Settings without a default: startup stops, naming every one that is missing (platform/shop-config-check)
+shop.required-settings: DB_URL, DB_USERNAME, DB_PASSWORD, KAFKA_BOOTSTRAP_SERVERS, SCHEMA_REGISTRY_URL, EUREKA_URL

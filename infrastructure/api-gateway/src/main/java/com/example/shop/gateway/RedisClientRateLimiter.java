@@ -14,6 +14,8 @@ import io.github.bucket4j.distributed.proxy.ProxyManager;
 import io.github.bucket4j.redis.lettuce.Bucket4jLettuce;
 import io.lettuce.core.ClientOptions;
 import io.lettuce.core.RedisClient;
+import io.lettuce.core.RedisCredentials;
+import io.lettuce.core.RedisCredentialsProvider;
 import io.lettuce.core.RedisURI;
 import io.lettuce.core.SocketOptions;
 import io.lettuce.core.TimeoutOptions;
@@ -43,12 +45,18 @@ class RedisClientRateLimiter implements ClientRateLimiter, DisposableBean {
 	private Instant nextAttempt = Instant.MIN;
 
 	RedisClientRateLimiter(@Value("${shop.rate-limit.redis-url}") String redisUrl,
+			@Value("${shop.rate-limit.redis-password:}") String redisPassword,
 			@Value("${shop.rate-limit.redis-timeout:100ms}") Duration timeout,
 			@Value("${shop.rate-limit.replenish-rate:20}") long replenishRate,
 			@Value("${shop.rate-limit.burst-capacity:40}") long burstCapacity) {
 
 		var uri = RedisURI.create(redisUrl);
 		uri.setTimeout(timeout);
+
+		if (!redisPassword.isEmpty()) {
+			var credentials = RedisCredentials.just(null, redisPassword);
+			uri.setCredentialsProvider(RedisCredentialsProvider.from(() -> credentials));
+		}
 
 		this.client = RedisClient.create(uri);
 		this.client.setOptions(ClientOptions.builder()

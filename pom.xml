@@ -26,6 +26,7 @@
         <module>platform/shop-shared-kernel</module>
         <module>platform/shop-event-contracts</module>
         <module>platform/shop-event-avro</module>
+        <module>platform/shop-config-check</module>
         <module>services/catalog-service</module>
         <module>services/orders-service</module>
         <module>services/inventory-service</module>
@@ -99,6 +100,11 @@
             <dependency>
                 <groupId>com.example.shop</groupId>
                 <artifactId>shop-shared-kernel</artifactId>
+                <version>${project.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>com.example.shop</groupId>
+                <artifactId>shop-config-check</artifactId>
                 <version>${project.version}</version>
             </dependency>
             <dependency>

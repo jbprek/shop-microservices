@@ -204,7 +204,8 @@ shop-microservices/
 ├── platform/
 │   ├── shop-shared-kernel/         Money, DomainException, ResourceNotFoundException, Page
 │   ├── shop-event-contracts/       integration events (records) + topic names
-│   └── shop-event-avro/            Avro schemas (.avsc), generated classes, Kafka serializer/deserializer
+│   ├── shop-event-avro/            Avro schemas (.avsc), generated classes, Kafka serializer/deserializer
+│   └── shop-config-check/          stops startup when a required setting is missing
 ├── services/
 │   ├── catalog-service/            com.example.shop.catalog.{domain,application,port,adapter} + category tree
 │   ├── orders-service/             … + product replica, saga replies
@@ -249,6 +250,7 @@ adapter/out/messaging/   @SecondaryAdapter outbox → Kafka routing, topic creat
 | [docs/architecture.md](docs/architecture.md) | Service landscape, context map, hexagon per service, consistency model, failure scenarios and resilience |
 | [docs/messaging.md](docs/messaging.md) | Topics, event catalogue, outbox → Kafka, inbox, ordering, dead letters, contract evolution |
 | [docs/domain-model.md](docs/domain-model.md) | Ubiquitous language, aggregates, invariants, state machines |
+| [docs/configuration.md](docs/configuration.md) | Environments (dev, preprod, prod), every setting, secrets |
 | [docs/developer-guide.md](docs/developer-guide.md) | Recipes (new event, new consumer, new service), testing, troubleshooting |
 | [docs/migration-from-modular-monolith.md](docs/migration-from-modular-monolith.md) | What changed and why, mapping monolith → services |
 | [docs/adr/](docs/adr) | Architecture Decision Records |

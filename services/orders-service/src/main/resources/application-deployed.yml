@@ -1,0 +1,15 @@
+# Shared by the deployed environments (profile group of preprod and prod, see application.yml)
+
+# One JSON object per line (Elastic Common Schema), for log collectors
+logging:
+  structured:
+    format:
+      console: ecs
+
+# Less chatty than the dev settings; an instance that stopped without deregistering is dropped within 30 s
+eureka:
+  instance:
+    lease-renewal-interval-in-seconds: 10
+    lease-expiration-duration-in-seconds: 30
+  client:
+    instance-info-replication-interval-seconds: 10

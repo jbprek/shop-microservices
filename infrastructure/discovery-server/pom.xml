@@ -22,6 +22,11 @@
     </properties>
 
     <dependencies>
+        <!-- Stops startup when a required setting (shop.required-settings) is missing (docs/adr/0022) -->
+        <dependency>
+            <groupId>com.example.shop</groupId>
+            <artifactId>shop-config-check</artifactId>
+        </dependency>
         <dependency>
             <groupId>org.springframework.cloud</groupId>
             <artifactId>spring-cloud-starter-netflix-eureka-server</artifactId>

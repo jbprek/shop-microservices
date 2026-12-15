@@ -15,14 +15,18 @@
 # services directly 8081-8083, Postgres localhost:5433 (database shop).
 #
 # SHOP_IMAGE_TAG selects another image tag, e.g. SHOP_IMAGE_TAG=0.0.1-SNAPSHOT.
+# SHOP_PROFILE selects the Spring profile of the shop containers (default dev; see docs/configuration.md). With
+# docker-compose.secrets.yml the passwords come from secret files instead of env vars.
 
 # Fixed project name: otherwise Compose would name it after this directory ("docker").
 name: shop-microservices
 
+# The settings contract of the services (docs/configuration.md)
 x-service-env: &service-env
-  SPRING_KAFKA_BOOTSTRAP_SERVERS: kafka:9092
+  SPRING_PROFILES_ACTIVE: ${SHOP_PROFILE:-dev}
+  KAFKA_BOOTSTRAP_SERVERS: kafka:9092
   SCHEMA_REGISTRY_URL: http://schema-registry:8081
-  SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/shop
+  DB_URL: jdbc:postgresql://postgres:5432/shop
   EUREKA_URL: http://discovery-server:8761/eureka/
 
 services:
@@ -112,6 +116,7 @@ services:
     image: shop/discovery-server:${SHOP_IMAGE_TAG:-latest}
     ports: ["8761:8761"]
     environment:
+      SPRING_PROFILES_ACTIVE: ${SHOP_PROFILE:-dev}
       EUREKA_HOSTNAME: discovery-server
 
   # Token buckets of the gateway's rate limiter
@@ -128,6 +133,7 @@ services:
     image: shop/api-gateway:${SHOP_IMAGE_TAG:-latest}
     ports: ["8080:8080"]
     environment:
+      SPRING_PROFILES_ACTIVE: ${SHOP_PROFILE:-dev}
       EUREKA_URL: http://discovery-server:8761/eureka/
       REDIS_HOST: redis
       GATEWAY_CORS_ALLOWED_ORIGINS: http://localhost:3000
@@ -140,8 +146,8 @@ services:
     ports: ["8081:8081"]
     environment:
       <<: *service-env
-      SPRING_DATASOURCE_USERNAME: catalog
-      SPRING_DATASOURCE_PASSWORD: catalog
+      DB_USERNAME: catalog
+      DB_PASSWORD: catalog
     depends_on:
       kafka-init: { condition: service_completed_successfully }
       postgres: { condition: service_healthy }
@@ -152,8 +158,8 @@ services:
     ports: ["8082:8082"]
     environment:
       <<: *service-env
-      SPRING_DATASOURCE_USERNAME: orders
-      SPRING_DATASOURCE_PASSWORD: orders
+      DB_USERNAME: orders
+      DB_PASSWORD: orders
     depends_on:
       kafka-init: { condition: service_completed_successfully }
       postgres: { condition: service_healthy }
@@ -164,8 +170,8 @@ services:
     ports: ["8083:8083"]
     environment:
       <<: *service-env
-      SPRING_DATASOURCE_USERNAME: inventory
-      SPRING_DATASOURCE_PASSWORD: inventory
+      DB_USERNAME: inventory
+      DB_PASSWORD: inventory
     depends_on:
       kafka-init: { condition: service_completed_successfully }
       postgres: { condition: service_healthy }

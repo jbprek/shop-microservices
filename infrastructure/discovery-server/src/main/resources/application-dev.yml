@@ -1,0 +1,2 @@
+# Local development (the default profile)
+EUREKA_HOSTNAME: localhost

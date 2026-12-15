@@ -18,7 +18,8 @@ class RedisClientRateLimiterTests {
 	@Test
 	void failsFastWhenRedisIsUnreachableAndWaitsBeforeReconnecting() throws Exception {
 
-		var limiter = new RedisClientRateLimiter("redis://localhost:" + unusedPort(), Duration.ofMillis(100), 20, 40);
+		var limiter = new RedisClientRateLimiter("redis://localhost:" + unusedPort(), "secret", Duration.ofMillis(100), 20,
+				40);
 
 		try {
 			var started = System.nanoTime();

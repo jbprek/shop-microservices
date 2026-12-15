@@ -1,0 +1,13 @@
+# Local development (the default profile): values for the settings that application.yml requires, matching
+# docker/docker-compose.yml's host ports. An env var of the same name still wins, e.g. DB_URL=... in the IDE.
+DB_URL: jdbc:postgresql://localhost:5433/shop
+DB_USERNAME: inventory
+DB_PASSWORD: inventory
+KAFKA_BOOTSTRAP_SERVERS: localhost:29092
+SCHEMA_REGISTRY_URL: http://localhost:8085
+EUREKA_URL: http://localhost:8761/eureka/
+
+management:
+  endpoint:
+    health:
+      show-details: always

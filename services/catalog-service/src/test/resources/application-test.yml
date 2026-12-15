@@ -16,3 +16,6 @@ spring:
 eureka:
   client:
     enabled: false
+
+# Tests set the datasource and Kafka directly, not through the settings of application.yml
+shop.required-settings: ""
