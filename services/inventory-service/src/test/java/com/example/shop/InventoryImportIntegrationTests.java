@@ -89,7 +89,7 @@ class InventoryImportIntegrationTests {
 
 	@Test
 	void rejectsFilesWithoutRequiredColumns() {
-		assertThat(mvc.post().uri("/api/imports/stock").contentType("text/csv").content("sku,quantity\nA,1\n"))
+		assertThat(mvc.post().with(Tokens.superuser()).uri("/api/imports/stock").contentType("text/csv").content("sku,quantity\nA,1\n"))
 				.hasStatus(HttpStatus.BAD_REQUEST).bodyText().contains("Missing CSV column(s): onhand");
 	}
 
@@ -99,7 +99,7 @@ class InventoryImportIntegrationTests {
 		var event = ProductRegistered.of(productId, sku, "Product", new BigDecimal("1.00"), "EUR", Instant.now());
 
 		kafka.send(Topics.CATALOG_PRODUCTS, event.partitionKey(), event).join();
-		await().atMost(TIMEOUT).untilAsserted(() -> assertThat(mvc.get().uri("/api/inventory/{id}", productId))
+		await().atMost(TIMEOUT).untilAsserted(() -> assertThat(mvc.get().with(Tokens.clerk()).uri("/api/inventory/{id}", productId))
 				.hasStatusOk());
 
 		return productId;
@@ -107,7 +107,7 @@ class InventoryImportIntegrationTests {
 
 	private Map<String, Object> importStock(String csv) throws Exception {
 
-		var result = mvc.post().uri("/api/imports/stock").contentType("text/csv").content(csv).exchange();
+		var result = mvc.post().with(Tokens.superuser()).uri("/api/imports/stock").contentType("text/csv").content(csv).exchange();
 
 		assertThat(result).hasStatusOk();
 
@@ -115,7 +115,7 @@ class InventoryImportIntegrationTests {
 	}
 
 	private Map<String, Object> stock(UUID productId) throws Exception {
-		return JsonPath.read(mvc.get().uri("/api/inventory/{id}", productId).exchange().getResponse()
+		return JsonPath.read(mvc.get().with(Tokens.clerk()).uri("/api/inventory/{id}", productId).exchange().getResponse()
 				.getContentAsString(), "$");
 	}
 

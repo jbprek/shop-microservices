@@ -1,0 +1,170 @@
+{
+  "realm": "shop",
+  "enabled": true,
+  "displayName": "Shop (development)",
+  "accessTokenLifespan": 900,
+  "sslRequired": "none",
+  "registrationAllowed": false,
+  "roles": {
+    "realm": [
+      {
+        "name": "user",
+        "description": "Customer: places orders, sees only their own"
+      },
+      {
+        "name": "clerk",
+        "description": "Staff: maintains catalog and stock"
+      },
+      {
+        "name": "manager",
+        "description": "Clerk who also sees and manages every order"
+      },
+      {
+        "name": "superuser",
+        "description": "Everything, including CSV imports"
+      }
+    ]
+  },
+  "clients": [
+    {
+      "clientId": "shop-web",
+      "name": "Shop web app",
+      "description": "Future customer/staff web app: authorization code + PKCE",
+      "enabled": true,
+      "publicClient": true,
+      "standardFlowEnabled": true,
+      "directAccessGrantsEnabled": false,
+      "redirectUris": [
+        "http://localhost:3000/*"
+      ],
+      "webOrigins": [
+        "http://localhost:3000"
+      ],
+      "attributes": {
+        "pkce.code.challenge.method": "S256",
+        "post.logout.redirect.uris": "http://localhost:3000/*"
+      }
+    },
+    {
+      "clientId": "shop-cli",
+      "name": "Shop dev scripts",
+      "description": "Development only: password grant for scripts/smoke-test.sh and curl",
+      "enabled": true,
+      "publicClient": true,
+      "standardFlowEnabled": false,
+      "directAccessGrantsEnabled": true
+    },
+    {
+      "clientId": "shop-import",
+      "name": "Shop data import",
+      "description": "Client credentials for scripts/import-data.sh; its service account is a superuser",
+      "enabled": true,
+      "publicClient": false,
+      "clientAuthenticatorType": "client-secret",
+      "secret": "import-dev-secret",
+      "standardFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "serviceAccountsEnabled": true
+    }
+  ],
+  "users": [
+    {
+      "username": "alice",
+      "enabled": true,
+      "email": "alice@shop.example",
+      "emailVerified": true,
+      "firstName": "Alice",
+      "lastName": "Dev",
+      "credentials": [
+        {
+          "type": "password",
+          "value": "alice",
+          "temporary": false
+        }
+      ],
+      "realmRoles": [
+        "user"
+      ]
+    },
+    {
+      "username": "bob",
+      "enabled": true,
+      "email": "bob@shop.example",
+      "emailVerified": true,
+      "firstName": "Bob",
+      "lastName": "Dev",
+      "credentials": [
+        {
+          "type": "password",
+          "value": "bob",
+          "temporary": false
+        }
+      ],
+      "realmRoles": [
+        "user"
+      ]
+    },
+    {
+      "username": "clara",
+      "enabled": true,
+      "email": "clara@shop.example",
+      "emailVerified": true,
+      "firstName": "Clara",
+      "lastName": "Dev",
+      "credentials": [
+        {
+          "type": "password",
+          "value": "clara",
+          "temporary": false
+        }
+      ],
+      "realmRoles": [
+        "clerk"
+      ]
+    },
+    {
+      "username": "mike",
+      "enabled": true,
+      "email": "mike@shop.example",
+      "emailVerified": true,
+      "firstName": "Mike",
+      "lastName": "Dev",
+      "credentials": [
+        {
+          "type": "password",
+          "value": "mike",
+          "temporary": false
+        }
+      ],
+      "realmRoles": [
+        "manager"
+      ]
+    },
+    {
+      "username": "sam",
+      "enabled": true,
+      "email": "sam@shop.example",
+      "emailVerified": true,
+      "firstName": "Sam",
+      "lastName": "Dev",
+      "credentials": [
+        {
+          "type": "password",
+          "value": "sam",
+          "temporary": false
+        }
+      ],
+      "realmRoles": [
+        "superuser"
+      ]
+    },
+    {
+      "username": "service-account-shop-import",
+      "enabled": true,
+      "serviceAccountClientId": "shop-import",
+      "realmRoles": [
+        "superuser"
+      ]
+    }
+  ]
+}

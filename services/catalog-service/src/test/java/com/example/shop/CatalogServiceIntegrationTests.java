@@ -45,14 +45,14 @@ class CatalogServiceIntegrationTests {
 			var registered = probe.awaitEvent(ProductRegistered.class, productId);
 			assertThat(registered.key()).isEqualTo(productId);
 
-			assertThat(mvc.put().uri("/api/products/{id}/price", productId)
+			assertThat(mvc.put().with(Tokens.clerk()).uri("/api/products/{id}/price", productId)
 					.contentType(MediaType.APPLICATION_JSON)
 					.content("{ \"price\": 5.20, \"currency\": \"EUR\" }"))
 					.hasStatusOk();
 
 			assertThat(probe.awaitEvent(ProductPriceChanged.class, productId).value().toString()).contains("price=5.2");
 
-			assertThat(mvc.post().uri("/api/products/{id}/discontinue", productId)).hasStatusOk();
+			assertThat(mvc.post().with(Tokens.clerk()).uri("/api/products/{id}/discontinue", productId)).hasStatusOk();
 
 			probe.awaitEvent(ProductDiscontinued.class, productId);
 		}
@@ -66,11 +66,11 @@ class CatalogServiceIntegrationTests {
 				{ "sku": "%s", "name": "Mug", "price": 4.50, "currency": "EUR", "categoryId": "%s" }"""
 				.formatted(sku, createCategory());
 
-		assertThat(mvc.post().uri("/api/products").contentType(MediaType.APPLICATION_JSON).content(body))
+		assertThat(mvc.post().with(Tokens.clerk()).uri("/api/products").contentType(MediaType.APPLICATION_JSON).content(body))
 				.hasStatus(HttpStatus.CREATED);
-		assertThat(mvc.post().uri("/api/products").contentType(MediaType.APPLICATION_JSON).content(body))
+		assertThat(mvc.post().with(Tokens.clerk()).uri("/api/products").contentType(MediaType.APPLICATION_JSON).content(body))
 				.hasStatus(HttpStatus.UNPROCESSABLE_CONTENT);
-		assertThat(mvc.post().uri("/api/products").contentType(MediaType.APPLICATION_JSON).content("{}"))
+		assertThat(mvc.post().with(Tokens.clerk()).uri("/api/products").contentType(MediaType.APPLICATION_JSON).content("{}"))
 				.hasStatus(HttpStatus.BAD_REQUEST);
 	}
 
@@ -84,7 +84,7 @@ class CatalogServiceIntegrationTests {
 
 		var sku = "MUG-" + UUID.randomUUID().toString().substring(0, 8).toUpperCase();
 
-		var result = mvc.post().uri("/api/products")
+		var result = mvc.post().with(Tokens.clerk()).uri("/api/products")
 				.contentType(MediaType.APPLICATION_JSON)
 				.content("""
 						{ "sku": "%s", "name": "Coffee mug", "price": 4.50, "currency": "EUR", "categoryId": "%s" }"""
@@ -99,7 +99,7 @@ class CatalogServiceIntegrationTests {
 	/** A fresh root category: a leaf until it gets children, so products may be assigned to it. */
 	private String createCategory() throws Exception {
 
-		var result = mvc.post().uri("/api/categories")
+		var result = mvc.post().with(Tokens.clerk()).uri("/api/categories")
 				.contentType(MediaType.APPLICATION_JSON)
 				.content("{ \"name\": \"Mugs-%s\" }".formatted(UUID.randomUUID()))
 				.exchange();

@@ -18,6 +18,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.context.SpringBootTest.WebEnvironment;
 import org.springframework.boot.test.web.server.LocalServerPort;
+import org.springframework.security.oauth2.jwt.JwtDecoder;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
@@ -26,7 +27,8 @@ import com.sun.net.httpserver.HttpServer;
 
 /**
  * The gateway against stub services. Instead of Eureka, Spring Cloud's simple discovery client knows one instance per
- * service; instead of Redis, a mocked rate limiter decides.
+ * service; instead of Redis, a mocked rate limiter decides; instead of Keycloak's keys, a mocked decoder accepts
+ * {@link TestTokens#VALID}. Requests carry that token unless a test says otherwise.
  */
 @SpringBootTest(webEnvironment = WebEnvironment.RANDOM_PORT, properties = "eureka.client.enabled=false")
 class ApiGatewayTests {
@@ -51,12 +53,14 @@ class ApiGatewayTests {
 
 	@LocalServerPort int port;
 	@MockitoBean ClientRateLimiter rateLimiter;
+	@MockitoBean JwtDecoder jwtDecoder;
 
 	final HttpClient http = HttpClient.newHttpClient();
 
 	@BeforeEach
 	void allowRequests() {
 		when(rateLimiter.tryConsume(anyString())).thenReturn(new ClientRateLimiter.Decision(true, 39));
+		TestTokens.acceptOnlyTheValidToken(jwtDecoder);
 	}
 
 	@Test
@@ -79,7 +83,52 @@ class ApiGatewayTests {
 	@Test
 	void doesNotRouteUnknownPaths() throws Exception {
 		assertThat(get("/api/unknown").statusCode()).isEqualTo(404);
-		assertThat(get("/catalog-service/actuator/env").statusCode()).isEqualTo(404);
+		// Outside /api and the API docs nothing is allowed, so this is refused before routing
+		assertThat(get("/catalog-service/actuator/env").statusCode()).isEqualTo(403);
+	}
+
+	@Test
+	void letsAnonymousCallersBrowseTheCatalogAndReadTheApiDocs() throws Exception {
+
+		assertThat(send(anonymous("/api/products?size=5").GET()).statusCode()).isEqualTo(200);
+		assertThat(send(anonymous("/api/categories/123").GET()).statusCode()).isEqualTo(200);
+		assertThat(send(anonymous("/catalog-service/v3/api-docs").GET()).statusCode()).isEqualTo(200);
+		assertThat(catalog.lastAuthorization).isNull();
+	}
+
+	@Test
+	void rejectsAnonymousCallsToEverythingElseAtTheEdge() throws Exception {
+
+		orders.lastRequestId = null;
+
+		var response = send(anonymous("/api/orders").POST(HttpRequest.BodyPublishers.ofString("{}")));
+
+		assertThat(response.statusCode()).isEqualTo(401);
+		assertThat(response.headers().firstValue("Content-Type")).hasValue("application/problem+json;charset=UTF-8");
+		assertThat(response.headers().firstValue("WWW-Authenticate"))
+				.hasValueSatisfying(value -> assertThat(value).startsWith("Bearer"));
+		assertThat(orders.lastRequestId).as("the service was not called").isNull();
+
+		assertThat(send(anonymous("/api/products").POST(HttpRequest.BodyPublishers.ofString("{}"))).statusCode())
+				.isEqualTo(401);
+		assertThat(send(anonymous("/api/inventory").GET()).statusCode()).isEqualTo(401);
+	}
+
+	@Test
+	void rejectsAnInvalidToken() throws Exception {
+
+		var response = send(anonymous("/api/orders/42").header("Authorization", "Bearer forged").GET());
+
+		assertThat(response.statusCode()).isEqualTo(401);
+	}
+
+	@Test
+	void forwardsTheTokenSoTheServiceCanCheckRoles() throws Exception {
+
+		var response = send(request("/api/orders").POST(HttpRequest.BodyPublishers.ofString("{}")));
+
+		assertThat(response.statusCode()).isEqualTo(200);
+		assertThat(orders.lastAuthorization).isEqualTo(TestTokens.BEARER_VALID);
 	}
 
 	@Test
@@ -144,13 +193,14 @@ class ApiGatewayTests {
 	@Test
 	void answersCorsPreflightsForAllowedOriginsOnly() throws Exception {
 
-		var allowed = send(request("/api/products").header("Origin", "http://localhost:3000")
+		// Browsers send preflights without the token
+		var allowed = send(anonymous("/api/orders").header("Origin", "http://localhost:3000")
 				.header("Access-Control-Request-Method", "POST").method("OPTIONS", HttpRequest.BodyPublishers.noBody()));
 
 		assertThat(allowed.statusCode()).isEqualTo(200);
 		assertThat(allowed.headers().firstValue("Access-Control-Allow-Origin")).hasValue("http://localhost:3000");
 
-		var other = send(request("/api/products").header("Origin", "https://evil.example")
+		var other = send(anonymous("/api/orders").header("Origin", "https://evil.example")
 				.header("Access-Control-Request-Method", "POST").method("OPTIONS", HttpRequest.BodyPublishers.noBody()));
 
 		assertThat(other.statusCode()).isEqualTo(403);
@@ -169,6 +219,10 @@ class ApiGatewayTests {
 	}
 
 	private HttpRequest.Builder request(String uri) {
+		return anonymous(uri).header("Authorization", TestTokens.BEARER_VALID);
+	}
+
+	private HttpRequest.Builder anonymous(String uri) {
 		return HttpRequest.newBuilder(URI.create("http://localhost:" + port + uri));
 	}
 
@@ -176,11 +230,12 @@ class ApiGatewayTests {
 		return http.send(request.build(), HttpResponse.BodyHandlers.ofString());
 	}
 
-	/** A stand-in for a service: answers {@code <name> <path>} and remembers the correlation id it received. */
+	/** A stand-in for a service: answers {@code <name> <path>} and remembers the correlation id and token it received. */
 	static final class StubService {
 
 		private final HttpServer server;
 		volatile String lastRequestId;
+		volatile String lastAuthorization;
 
 		StubService(String name) {
 			try {
@@ -191,6 +246,7 @@ class ApiGatewayTests {
 
 			server.createContext("/", exchange -> {
 				lastRequestId = exchange.getRequestHeaders().getFirst(CorrelationIdFilter.HEADER);
+				lastAuthorization = exchange.getRequestHeaders().getFirst("Authorization");
 				var body = "%s %s".formatted(name, exchange.getRequestURI().getPath()).getBytes(StandardCharsets.UTF_8);
 				exchange.sendResponseHeaders(200, body.length);
 				try (var out = exchange.getResponseBody()) {

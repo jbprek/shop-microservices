@@ -31,6 +31,9 @@ for the way in, from the gateway to the services.
 * **Correlation id:** `CorrelationIdFilter` keeps a well-formed `X-Request-Id` from the client or generates one,
   passes it to the service, returns it, and logs each request with it.
 * **CORS** is configured once in the gateway (`GATEWAY_CORS_ALLOWED_ORIGINS`).
+* **Authentication** (added by [ADR-0023](0023-authentication-and-authorization.md)): the gateway rejects calls
+  without a valid token, except browsing the catalog and the API docs, and forwards the token to the services, which
+  check the roles.
 * **`infrastructure/discovery-server`**: a standalone Eureka server on port 8761. The services register with it and
   do not fetch the registry. Their actuator health decides their status: while starting, or when DOWN, an instance
   gets no traffic. The intervals are tuned to seconds (registration, status updates, eviction, the gateway's registry

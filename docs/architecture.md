@@ -21,10 +21,15 @@ Rules that hold for every service:
 * **No synchronous calls between services.** All collaboration goes through events, so each service stays available
   when the others are down (see §5).
 * **Independent deployability.** Services share only small libraries (shared kernel, event contracts, the Avro
-  wire format `shop-event-avro`, and the startup settings check `shop-config-check`), versioned with the repository ([ADR-0008](adr/0008-shared-contracts-library.md)).
+  wire format `shop-event-avro`, the startup settings check `shop-config-check` and the security setup
+  `shop-security`), versioned with the repository ([ADR-0008](adr/0008-shared-contracts-library.md)).
 * **One image, every environment.** dev, preprod and prod differ only in the Spring profile, env vars and secret
   files; a missing setting stops startup ([ADR-0022](adr/0022-environments-and-configuration.md),
   [configuration.md](configuration.md)).
+* **Tokens checked twice.** Keycloak issues JWTs with the roles user, clerk, manager and superuser. The gateway lets
+  only valid tokens through, except for browsing the catalog. Each service checks the roles again for its own
+  endpoints, so it is protected when called directly. A customer is the token's subject and sees only their own
+  orders ([ADR-0023](adr/0023-authentication-and-authorization.md)).
 * **Data import through the use cases.** CSV imports (initial load, batch updates) call the same use cases as the
   REST API, so they publish the same events; stock is imported after the catalog
   ([ADR-0019](adr/0019-csv-data-import.md)).

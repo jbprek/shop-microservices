@@ -16,6 +16,15 @@ spring:
     group:
       preprod: deployed
       prod: deployed
+  # Bearer tokens from Keycloak (docs/adr/0023). Keys come from the JWK set; the token's "iss" must equal the issuer.
+  # Both are set, so the issuer need not be reachable from here: inside Docker the keys are fetched from
+  # keycloak:8080 while tokens are issued for localhost:8180.
+  security:
+    oauth2:
+      resourceserver:
+        jwt:
+          issuer-uri: ${OAUTH2_ISSUER_URI}
+          jwk-set-uri: ${OAUTH2_JWK_SET_URI}
   # Requests, @Async (outbox externalization), @Scheduled and Kafka listeners run on virtual threads (docs/adr/0021)
   threads:
     virtual:
@@ -147,4 +156,4 @@ logging:
     com.example: ${LOG_LEVEL_SHOP:INFO}
 
 # Settings without a default: startup stops, naming every one that is missing (platform/shop-config-check)
-shop.required-settings: DB_URL, DB_USERNAME, DB_PASSWORD, KAFKA_BOOTSTRAP_SERVERS, SCHEMA_REGISTRY_URL, EUREKA_URL
+shop.required-settings: DB_URL, DB_USERNAME, DB_PASSWORD, KAFKA_BOOTSTRAP_SERVERS, SCHEMA_REGISTRY_URL, EUREKA_URL, OAUTH2_ISSUER_URI, OAUTH2_JWK_SET_URI

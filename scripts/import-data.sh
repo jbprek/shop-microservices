@@ -11,6 +11,9 @@
 # batch updates. Needs only sh and curl. Exits non-zero if a row failed or stock rows were still pending at the end.
 #
 # Environment: CATALOG_URL (default http://localhost:8081), INVENTORY_URL (http://localhost:8083),
+#              TOKEN_URL (http://localhost:8180/realms/shop/protocol/openid-connect/token), IMPORT_CLIENT_ID
+#              (shop-import) and IMPORT_CLIENT_SECRET (or the file /run/secrets/IMPORT_CLIENT_SECRET): imports need
+#              a superuser's token (docs/adr/0023), obtained with these client credentials,
 #              STOCK_ATTEMPTS (30) and STOCK_DELAY (2 seconds) for step 2,
 #              IMPORT_ONLY_IF_EMPTY (false): if true, do nothing when the catalog already has products. Set by
 #              docker-compose, so the sample data seeds a new system but never overwrites later changes.
@@ -23,6 +26,12 @@ INVENTORY_URL=${INVENTORY_URL:-http://localhost:8083}
 STOCK_ATTEMPTS=${STOCK_ATTEMPTS:-30}
 STOCK_DELAY=${STOCK_DELAY:-2}
 IMPORT_ONLY_IF_EMPTY=${IMPORT_ONLY_IF_EMPTY:-false}
+TOKEN_URL=${TOKEN_URL:-http://localhost:8180/realms/shop/protocol/openid-connect/token}
+IMPORT_CLIENT_ID=${IMPORT_CLIENT_ID:-shop-import}
+if [ -z "${IMPORT_CLIENT_SECRET:-}" ] && [ -f /run/secrets/IMPORT_CLIENT_SECRET ]; then
+  IMPORT_CLIENT_SECRET=$(cat /run/secrets/IMPORT_CLIENT_SECRET)
+fi
+IMPORT_CLIENT_SECRET=${IMPORT_CLIENT_SECRET:-import-dev-secret}   # the dev realm's secret
 
 STATUS=0
 
@@ -41,9 +50,24 @@ wait_for() { # <name> <base url>
 # field <json> <name>: a number from the (flat) report
 field() { echo "$1" | sed -n "s/.*\"$2\":\([0-9]*\).*/\1/p"; }
 
-# post <url> <file>: sets BODY; fails the script on an HTTP error (unreadable file, service down)
+# token: prints a fresh access token of the import client (client credentials); fails if Keycloak refuses.
+# Runs in a subshell ($(token)), so errors go to stderr and the caller checks the exit status.
+token() {
+  response=$(curl -sS -w '\n%{http_code}' -d grant_type=client_credentials -d "client_id=$IMPORT_CLIENT_ID" \
+    --data-urlencode "client_secret=$IMPORT_CLIENT_SECRET" "$TOKEN_URL") || { log "ERROR: no token from $TOKEN_URL" >&2; return 1; }
+  if [ "$(echo "$response" | tail -n 1)" != "200" ]; then
+    log "ERROR: no token from $TOKEN_URL: $(echo "$response" | sed '$d')" >&2
+    return 1
+  fi
+  echo "$response" | sed '$d' | sed -n 's/.*"access_token":"\([^"]*\)".*/\1/p'
+}
+
+# post <url> <file>: sets BODY; fails the script on an HTTP error (unreadable file, service down, no permission).
+# A token per request: the stock step may retry for longer than a token lives.
 post() {
-  response=$(curl -sS -w '\n%{http_code}' -H 'Content-Type: text/csv' --data-binary "@$2" "$1")
+  bearer=$(token) || exit 1
+  response=$(curl -sS -w '\n%{http_code}' -H "Authorization: Bearer $bearer" -H 'Content-Type: text/csv' \
+    --data-binary "@$2" "$1")
   code=$(echo "$response" | tail -n 1)
   BODY=$(echo "$response" | sed '$d')
   if [ "$code" != "200" ]; then

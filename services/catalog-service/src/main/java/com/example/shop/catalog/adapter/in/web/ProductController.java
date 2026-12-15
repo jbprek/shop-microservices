@@ -5,6 +5,7 @@ import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.media.Schema;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.tags.Tag;
+import io.swagger.v3.oas.annotations.security.SecurityRequirement;
 
 import java.math.BigDecimal;
 import java.net.URI;
@@ -57,6 +58,7 @@ class ProductController {
 	@ApiErrorResponses.BadRequest
 	@ApiErrorResponses.NotFound
 	@ApiErrorResponses.RuleViolation
+	@SecurityRequirement(name = OpenApiConfiguration.BEARER_JWT)
 	@PostMapping
 	ResponseEntity<ProductView> register(@Valid @RequestBody RegisterProductRequest request) {
 
@@ -107,6 +109,7 @@ class ProductController {
 	@ApiErrorResponses.RuleViolation
 	@Retryable(includes = OptimisticLockingFailureException.class, maxRetries = 3, delay = 50, jitter = 25,
 			multiplier = 2)
+	@SecurityRequirement(name = OpenApiConfiguration.BEARER_JWT)
 	@PutMapping("/{id}/price")
 	ProductView changePrice(@Parameter(description = "Product id") @PathVariable UUID id,
 			@Valid @RequestBody ChangePriceRequest request) {
@@ -118,6 +121,7 @@ class ProductController {
 	@ApiErrorResponses.NotFound
 	@Retryable(includes = OptimisticLockingFailureException.class, maxRetries = 3, delay = 50, jitter = 25,
 			multiplier = 2)
+	@SecurityRequirement(name = OpenApiConfiguration.BEARER_JWT)
 	@PostMapping("/{id}/discontinue")
 	ProductView discontinue(@Parameter(description = "Product id") @PathVariable UUID id) {
 		return products.discontinue(id);

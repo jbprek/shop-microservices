@@ -18,6 +18,7 @@ import org.springframework.boot.test.context.SpringBootTest.WebEnvironment;
 import org.springframework.boot.test.web.server.LocalServerPort;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
+import org.springframework.security.oauth2.jwt.JwtDecoder;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 
 /**
@@ -35,10 +36,12 @@ class UnavailableServiceTests {
 
 	@LocalServerPort int port;
 	@MockitoBean ClientRateLimiter rateLimiter;
+	@MockitoBean JwtDecoder jwtDecoder;
 
 	@BeforeEach
 	void allowRequests() {
 		when(rateLimiter.tryConsume(anyString())).thenReturn(new ClientRateLimiter.Decision(true, 39));
+		TestTokens.acceptOnlyTheValidToken(jwtDecoder);
 	}
 
 	@Test
@@ -55,7 +58,8 @@ class UnavailableServiceTests {
 	private void assertUnavailable(String uri, String service) throws Exception {
 
 		var response = HttpClient.newHttpClient().send(
-				HttpRequest.newBuilder(URI.create("http://localhost:" + port + uri)).GET().build(),
+				HttpRequest.newBuilder(URI.create("http://localhost:" + port + uri))
+						.header("Authorization", TestTokens.BEARER_VALID).GET().build(),
 				HttpResponse.BodyHandlers.ofString());
 
 		assertThat(response.statusCode()).isEqualTo(503);

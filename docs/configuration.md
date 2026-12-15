@@ -39,6 +39,8 @@ every missing one (`shop.required-settings`, checked by `platform/shop-config-ch
 | `SCHEMA_REGISTRY_USER_INFO` 🔒 | | empty | `user:password` |
 | `EUREKA_URL` | ✔ | | e.g. `http://discovery:8761/eureka/` |
 | `EUREKA_ENABLED` | | true | `false` runs without a registry |
+| `OAUTH2_ISSUER_URI` | ✔ | | token issuer the `iss` claim must match, e.g. `https://<keycloak-host>/realms/shop` (docs/adr/0023) |
+| `OAUTH2_JWK_SET_URI` | ✔ | | signing keys of the issuer, e.g. `<issuer>/protocol/openid-connect/certs`; may be an internal address |
 | `OUTBOX_RESUBMIT_INTERVAL` / `OUTBOX_RESUBMIT_MIN_AGE` | | 1m / 1m | retry of failed event publications |
 | `PRODUCT_SEARCH_BULKHEAD` | | 8 | catalog only; concurrent product listings, keep below `DB_POOL_SIZE` |
 | `LOG_LEVEL_SHOP` | | INFO | log level of `com.example` |
@@ -52,6 +54,7 @@ every missing one (`shop.required-settings`, checked by `platform/shop-config-ch
 | `REDIS_PORT` | | 6379 | |
 | `REDIS_PASSWORD` 🔒 | | empty | empty: no authentication |
 | `GATEWAY_CORS_ALLOWED_ORIGINS` | ✔ | | comma-separated browser origins |
+| `OAUTH2_ISSUER_URI` / `OAUTH2_JWK_SET_URI` | ✔ | | as for the services |
 | `RATE_LIMIT_REPLENISH_RATE` / `RATE_LIMIT_BURST_CAPACITY` | | 20 / 40 | requests per second per client IP / at once |
 | `LOG_LEVEL_SHOP` | | INFO | |
 
@@ -60,6 +63,15 @@ every missing one (`shop.required-settings`, checked by `platform/shop-config-ch
 | Setting | Required | Default | Meaning |
 |---|---|---|---|
 | `EUREKA_HOSTNAME` | ✔ | | host name the registry announces |
+
+### Data import (`scripts/import-data.sh`)
+
+| Setting | Required | Default | Meaning |
+|---|---|---|---|
+| `CATALOG_URL` / `INVENTORY_URL` | | `http://localhost:8081` / `:8083` | services to import into |
+| `TOKEN_URL` | | `http://localhost:8180/realms/shop/protocol/openid-connect/token` | token endpoint |
+| `IMPORT_CLIENT_ID` | | `shop-import` | client with a superuser service account |
+| `IMPORT_CLIENT_SECRET` 🔒 | | dev realm's secret | or the file `/run/secrets/IMPORT_CLIENT_SECRET` |
 
 ### Kafka topics and schemas (`docker/kafka/kafka-init.sh`)
 
@@ -84,6 +96,7 @@ every missing one (`shop.required-settings`, checked by `platform/shop-config-ch
   ```bash
   mkdir -p config/secrets
   for s in catalog orders inventory; do printf '%s' $s > config/secrets/${s}_db_password; done  # = docker/postgres/init.sql
+  printf '%s' import-dev-secret > config/secrets/import_client_secret  # = docker/keycloak/shop-realm.json
   SHOP_PROFILE=prod docker compose -f docker/docker-compose.yml -f docker/docker-compose.secrets.yml up -d
   ```
 

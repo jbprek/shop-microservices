@@ -4,6 +4,7 @@ import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.media.Schema;
 import io.swagger.v3.oas.annotations.tags.Tag;
+import io.swagger.v3.oas.annotations.security.SecurityRequirement;
 
 import java.util.List;
 import java.util.UUID;
@@ -27,6 +28,7 @@ import com.example.shop.inventory.port.in.dto.StockView;
 
 
 @Tag(name = "Inventory", description = "Stock per product: on hand, reserved for orders, available")
+@SecurityRequirement(name = OpenApiConfiguration.BEARER_JWT)
 @RestController
 @RequestMapping("/api/inventory")
 class InventoryController {

@@ -113,10 +113,10 @@ class InventoryServiceIntegrationTests {
 		publish(Topics.CATALOG_PRODUCTS,
 				ProductRegistered.of(productId, "SKU-" + productId.toString().substring(0, 8), "Product", new BigDecimal("1.00"), "EUR", Instant.now()));
 
-		await().atMost(TIMEOUT).untilAsserted(() -> assertThat(mvc.get().uri("/api/inventory/{id}", productId))
+		await().atMost(TIMEOUT).untilAsserted(() -> assertThat(mvc.get().with(Tokens.clerk()).uri("/api/inventory/{id}", productId))
 				.hasStatusOk());
 
-		assertThat(mvc.post().uri("/api/inventory/{id}/receipts", productId)
+		assertThat(mvc.post().with(Tokens.clerk()).uri("/api/inventory/{id}/receipts", productId)
 				.contentType(MediaType.APPLICATION_JSON)
 				.content("{ \"quantity\": %d }".formatted(quantity)))
 				.hasStatusOk();
@@ -129,7 +129,7 @@ class InventoryServiceIntegrationTests {
 	}
 
 	private void awaitReserved(UUID productId, int reserved) {
-		await().atMost(TIMEOUT).untilAsserted(() -> assertThat(mvc.get().uri("/api/inventory/{id}", productId))
+		await().atMost(TIMEOUT).untilAsserted(() -> assertThat(mvc.get().with(Tokens.clerk()).uri("/api/inventory/{id}", productId))
 				.bodyJson().extractingPath("$.reserved").isEqualTo(reserved));
 	}
 }

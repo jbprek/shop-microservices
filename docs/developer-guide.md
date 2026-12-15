@@ -52,6 +52,16 @@ An endpoint under a path prefix the service does not own yet (e.g. a new `/api/r
 `infrastructure/api-gateway/src/main/java/com/example/shop/gateway/GatewayRoutes.java`, and a case in `ApiGatewayTests`
 ([ADR-0020](adr/0020-gateway-and-discovery.md)).
 
+**Who may call it** ([ADR-0023](adr/0023-authentication-and-authorization.md)): add a rule to the service's
+`adapter/in/web/SecurityConfiguration`. Without a rule the endpoint is denied to everyone. Use the lowest role that
+may call it, e.g. `.requestMatchers(POST, "/api/returns").hasRole(Roles.CLERK)`; roles above it pass too. A check
+that depends on the data, like "only their own orders", belongs in the controller: compare with
+`authentication.getName()` (the token's subject) and use `ShopSecurity.hasRole` for the hierarchy. Mark the operation
+with `@SecurityRequirement(name = OpenApiConfiguration.BEARER_JWT)` for Swagger UI. In tests, call it with
+`.with(Tokens.clerk())` (or `customer(...)`, `manager()`, `superuser()`), and add its cases to the service's
+`*SecurityTests`. If the gateway should let anonymous callers through, add the path to the gateway's
+`SecurityConfiguration` as well.
+
 ### Add a field to an aggregate
 
 1. Add it to the aggregate and its public reconstitution constructor. Lombok's class-level `@Getter` generates
@@ -109,6 +119,9 @@ Each service's schema is owned by Flyway: `src/main/resources/db/migration` in t
    for its API paths and its `/<name>-service/v3/api-docs` (`GatewayRoutes`), and add it to
    `springdoc.swagger-ui.urls` ([ADR-0020](adr/0020-gateway-and-discovery.md)). Keep `spring.threads.virtual` and
    `spring.task.execution.simple.concurrency-limit` in `application.yml` ([ADR-0021](adr/0021-virtual-threads.md)).
+   Keep the `shop-security` dependency, the `spring.security.oauth2.resourceserver` section with `OAUTH2_*` in
+   `shop.required-settings`, a `SecurityConfiguration`, the test `Tokens` and the `OAUTH2_*` lines of
+   `application-test.yml` ([ADR-0023](adr/0023-authentication-and-authorization.md)).
 6. Keep `@EnableResilientMethods` and `@EnableScheduling` on the application class, `OutboxResubmission` in
    `adapter/out/messaging`, the `409`/`503` handlers in `ApiExceptionHandler`, and the timeout and staleness settings
    in `application.yml` ([ADR-0016](adr/0016-resilience.md)).
@@ -140,6 +153,7 @@ mvn -pl services/orders-service -am -DskipTests spring-boot:build-image      # o
 | Contract tests | `ContractSerializationTests`, `AvroRoundTripTests` | every event round-trips through JSON (outbox) and through Avro + registry (wire); `.avsc` files equal the generated schemas |
 | Architecture | `ArchitectureTests` (each service) | hexagonal, DDD, framework-free domain, Kafka/OpenAPI confinement |
 | Gateway | `ApiGatewayTests`, `UnavailableServiceTests`, `RedisClientRateLimiterTests` | routes, API docs, correlation id, CORS, `429`, fail-open, `503` for missing or unreachable instances – against stub services found through Spring Cloud's simple discovery client, with a mocked rate limiter (no Eureka, no Redis) |
+| Security | `ShopSecurityTests`, `ShopSecurityWebTests` (shop-security), `*SecurityTests` (each service) | role mapping and hierarchy, 401/403 problem details, deny by default; each service's access table, and orders' "own orders only" |
 | Service integration | `*ServiceIntegrationTests`, `*ImportIntegrationTests` | `@SpringBootTest` + `@EmbeddedKafka` + H2: REST in, events out; other services simulated by publishing their events |
 | System | `scripts/smoke-test.sh` | the real thing: buildpack images run with `docker/docker-compose.yml` |
 
@@ -156,6 +170,9 @@ are excluded as a whole. Keep logic out of these packages – it would go untest
 | Symptom | Likely cause | Check |
 |---|---|---|
 | `Required settings missing for profile(s) [prod, deployed]: …` at startup | a deployed profile without those env vars or secret files | [configuration.md](configuration.md); secret files must be named exactly like the setting |
+| `401` with a token that looks fine | the token's `iss` differs from `OAUTH2_ISSUER_URI` (e.g. requested through another host name than `KC_HOSTNAME`), it expired (15 min in the dev realm), or the keys at `OAUTH2_JWK_SET_URI` are unreachable | the service's log at DEBUG for `org.springframework.security`; decode the token's `iss`/`exp` |
+| `403` | the token's role is too low, or the path has no rule in `SecurityConfiguration` (denied by default) | the table in [ADR-0023](adr/0023-authentication-and-authorization.md); `realm_access.roles` in the token |
+| `404` for an order that exists | it belongs to another customer (customers see only their own orders) | sign in as its customer or as a manager |
 | Order stays `PLACED` | inventory-service down, or the `OrderPlaced` never left orders | inventory logs; `event_publication` rows with `completion_date IS NULL` in the `orders` schema |
 | `Unknown product` when ordering a new product | product replica not yet updated (eventual consistency) or orders not consuming | retry after a moment; consumer group lag of `orders-service` in kowl (http://localhost:8090) |
 | Records in `…-dlt` | listener failed after its retries, or failed permanently | DLT headers carry the exception; fix and replay |

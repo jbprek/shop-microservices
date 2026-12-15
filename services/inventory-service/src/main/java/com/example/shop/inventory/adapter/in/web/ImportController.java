@@ -4,6 +4,7 @@ import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.media.Content;
 import io.swagger.v3.oas.annotations.media.ExampleObject;
 import io.swagger.v3.oas.annotations.tags.Tag;
+import io.swagger.v3.oas.annotations.security.SecurityRequirement;
 
 import java.util.Set;
 import java.util.stream.IntStream;
@@ -22,6 +23,7 @@ import com.example.shop.inventory.port.in.dto.StockImportRow;
  * {@code scripts/import-data.sh} after the catalog import.
  */
 @Tag(name = "Import", description = "Bulk import of stock levels from CSV (idempotent)")
+@SecurityRequirement(name = OpenApiConfiguration.BEARER_JWT)
 @RestController
 @RequestMapping("/api/imports")
 class ImportController {

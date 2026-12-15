@@ -205,7 +205,7 @@ class CategorySearchIntegrationTests {
 	}
 
 	private MockMvcTester.MockMvcRequestBuilder postCategory(String name, String parentId) {
-		return mvc.post().uri("/api/categories").contentType(MediaType.APPLICATION_JSON)
+		return mvc.post().with(Tokens.clerk()).uri("/api/categories").contentType(MediaType.APPLICATION_JSON)
 				.content("{ \"name\": \"%s\", \"parentId\": %s }".formatted(name, json(parentId)));
 	}
 
@@ -229,7 +229,7 @@ class CategorySearchIntegrationTests {
 
 		var sku = "P-" + UUID.randomUUID().toString().substring(0, 8).toUpperCase();
 
-		return mvc.post().uri("/api/products").contentType(MediaType.APPLICATION_JSON).content("""
+		return mvc.post().with(Tokens.clerk()).uri("/api/products").contentType(MediaType.APPLICATION_JSON).content("""
 				{ "sku": "%s", "name": "%s", "price": 4.50, "currency": "EUR", "categoryId": %s,
 				  "imageUrl": "https://cdn.example.com/p.jpg", "description": "A fine product" }"""
 				.formatted(sku, name, json(categoryId)));

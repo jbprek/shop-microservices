@@ -4,6 +4,7 @@ import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.media.Content;
 import io.swagger.v3.oas.annotations.media.ExampleObject;
 import io.swagger.v3.oas.annotations.tags.Tag;
+import io.swagger.v3.oas.annotations.security.SecurityRequirement;
 
 import java.util.List;
 import java.util.Map;
@@ -25,6 +26,7 @@ import com.example.shop.catalog.port.in.dto.ProductImportRow;
  * {@code scripts/import-data.sh}, e.g. {@code curl --data-binary @products.csv -H 'Content-Type: text/csv' ...}.
  */
 @Tag(name = "Import", description = "Bulk import of categories and products from CSV (idempotent upserts)")
+@SecurityRequirement(name = OpenApiConfiguration.BEARER_JWT)
 @RestController
 @RequestMapping("/api/imports")
 class ImportController {

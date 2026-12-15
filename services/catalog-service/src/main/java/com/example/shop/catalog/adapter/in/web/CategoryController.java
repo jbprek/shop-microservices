@@ -5,6 +5,7 @@ import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.media.Schema;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.tags.Tag;
+import io.swagger.v3.oas.annotations.security.SecurityRequirement;
 
 import java.net.URI;
 import java.util.List;
@@ -45,6 +46,7 @@ class CategoryController {
 	@ApiErrorResponses.BadRequest
 	@ApiErrorResponses.NotFound
 	@ApiErrorResponses.RuleViolation
+	@SecurityRequirement(name = OpenApiConfiguration.BEARER_JWT)
 	@PostMapping
 	ResponseEntity<CategoryView> create(@Valid @RequestBody CreateCategoryRequest request) {
 

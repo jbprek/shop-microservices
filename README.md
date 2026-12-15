@@ -12,9 +12,10 @@ The [DDD modular monolith](docs/migration-from-modular-monolith.md) (products, o
 | Cross-service workflow | Choreographed **saga** for stock reservation |
 | Contracts | `shop-event-contracts` records (Published Language); **Avro** on the wire, schemas in **Confluent Schema Registry** (`shop-event-avro`) |
 | Edge | **Spring Cloud Gateway** (WebMVC, virtual threads) as single entry point: routing via **Eureka** discovery, per-client rate limiting (Redis), CORS, correlation ids ([ADR-0020](docs/adr/0020-gateway-and-discovery.md)) |
+| Security | **Keycloak** (OpenID Connect) issues JWTs; the gateway and every service are OAuth2 resource servers with the roles user, clerk, manager, superuser ([ADR-0023](docs/adr/0023-authentication-and-authorization.md)) |
 | API docs | springdoc-openapi 3.1: Swagger UI per service, and one for all services in the gateway |
 | Container images | Built by Spring Boot with Cloud Native Buildpacks (`spring-boot:build-image`), no Dockerfile |
-| Runtime | Docker Compose in `docker/`: Confluent Kafka 8.3 (KRaft) + Schema Registry, `kafka-init` (topics + schemas), 1× Postgres, Eureka, gateway + Redis, kowl (Redpanda Console) |
+| Runtime | Docker Compose in `docker/`: Confluent Kafka 8.3 (KRaft) + Schema Registry, `kafka-init` (topics + schemas), 1× Postgres, Keycloak, Eureka, gateway + Redis, kowl (Redpanda Console) |
 
 ```mermaid
 flowchart LR
@@ -65,6 +66,7 @@ docker compose -f docker/docker-compose.yml down -v                # stop and re
 |---|---|
 | **API gateway**: all APIs, e.g. `/api/products` | http://localhost:8080 |
 | Swagger UI of all services (through the gateway) | http://localhost:8080/swagger-ui.html |
+| Keycloak: realm `shop`, users and roles (admin console: `admin` / `admin`) | http://localhost:8180 |
 | Eureka dashboard: registered instances | http://localhost:8761 |
 | kowl (Redpanda Console): topics, Avro messages, schemas, consumer groups | http://localhost:8090 |
 | Schema Registry REST API, e.g. `/subjects` | http://localhost:8085 |
@@ -100,6 +102,31 @@ Run a single service from the IDE against the Compose infrastructure:
 
 ---
 
+## Signing in
+
+Browsing the catalog needs no login; everything else needs a bearer token from Keycloak
+([ADR-0023](docs/adr/0023-authentication-and-authorization.md)). The dev realm has one user per role, and each
+password equals the user name:
+
+| User | Role | May |
+|---|---|---|
+| `alice`, `bob` | user (customer) | place orders; see and cancel **their own** orders |
+| `clara` | clerk | maintain categories, products and stock |
+| `mike` | manager | clerk + see, cancel and complete **every** order |
+| `sam` | superuser | everything, including the CSV imports |
+
+```bash
+TOKEN=$(curl -s -d grant_type=password -d client_id=shop-cli -d username=alice -d password=alice \
+  http://localhost:8180/realms/shop/protocol/openid-connect/token | jq -r .access_token)
+curl -H "Authorization: Bearer $TOKEN" http://localhost:8080/api/orders          # alice's orders
+```
+
+The order's customer is the token's subject (alice's Keycloak user id), so `POST /api/orders` takes only the
+`items`. In Swagger UI, paste the token under **Authorize**. Missing or invalid tokens get `401`, and a role that is
+too low gets `403`. Another customer's order answers `404`.
+
+---
+
 ## Importing data
 
 Categories, products and stock can be imported from CSV, for the initial load and for later batch updates
@@ -117,8 +144,12 @@ Categories, products and stock can be imported from CSV, for the initial load an
 ```bash
 ./scripts/import-data.sh docker/import          # the sample data; needs only curl
 ./scripts/import-data.sh ~/price-update         # a batch update: only the files present are imported
-curl -H 'Content-Type: text/csv' --data-binary @products.csv http://localhost:8081/api/imports/products
+curl -H "Authorization: Bearer $TOKEN" -H 'Content-Type: text/csv' \
+  --data-binary @products.csv http://localhost:8081/api/imports/products   # $TOKEN of a superuser (sam)
 ```
+
+Imports need the **superuser** role. The script signs in with the `shop-import` client's credentials (settings in
+[configuration.md](docs/configuration.md)).
 
 Imports are idempotent: rows already matching are reported as `unchanged`. Bad rows are reported with their row
 number and do not stop the others. On a new Compose stack, `data-import` seeds the system from `docker/import/` once;
@@ -205,7 +236,8 @@ shop-microservices/
 │   ├── shop-shared-kernel/         Money, DomainException, ResourceNotFoundException, Page
 │   ├── shop-event-contracts/       integration events (records) + topic names
 │   ├── shop-event-avro/            Avro schemas (.avsc), generated classes, Kafka serializer/deserializer
-│   └── shop-config-check/          stops startup when a required setting is missing
+│   ├── shop-config-check/          stops startup when a required setting is missing
+│   └── shop-security/              OAuth2 resource-server setup: Keycloak roles, role hierarchy, 401/403 problem details
 ├── services/
 │   ├── catalog-service/            com.example.shop.catalog.{domain,application,port,adapter} + category tree
 │   ├── orders-service/             … + product replica, saga replies

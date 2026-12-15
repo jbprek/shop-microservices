@@ -123,16 +123,16 @@ class CatalogImportIntegrationTests {
 	@Test
 	void rejectsUnreadableFiles() {
 
-		assertThat(mvc.post().uri("/api/imports/products").contentType("text/csv").content("sku,name\nA,B\n"))
+		assertThat(mvc.post().with(Tokens.superuser()).uri("/api/imports/products").contentType("text/csv").content("sku,name\nA,B\n"))
 				.hasStatus(HttpStatus.BAD_REQUEST).bodyText().contains("Missing CSV column(s): category, currency, price");
 
-		assertThat(mvc.post().uri("/api/imports/categories").contentType("text/csv").content(""))
+		assertThat(mvc.post().with(Tokens.superuser()).uri("/api/imports/categories").contentType("text/csv").content(""))
 				.hasStatusOk().bodyJson().extractingPath("$.rows").isEqualTo(0);
 	}
 
 	private Map<String, Object> importCsv(String kind, String csv) throws Exception {
 
-		var result = mvc.post().uri("/api/imports/{kind}", kind).contentType("text/csv").content(csv).exchange();
+		var result = mvc.post().with(Tokens.superuser()).uri("/api/imports/{kind}", kind).contentType("text/csv").content(csv).exchange();
 
 		assertThat(result).hasStatusOk();
 

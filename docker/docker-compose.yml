@@ -1,6 +1,7 @@
 # Full system: Confluent Kafka (KRaft) + Schema Registry, kafka-init (topics + Avro schemas), one Postgres with a
-# schema and a role per service, Eureka (discovery-server), the API gateway with Redis for rate limiting, the three
-# services, data-import (sample data from ./import), and kowl (Redpanda Console) for administration.
+# schema and a role per service, Keycloak (logins and tokens), Eureka (discovery-server), the API gateway with Redis
+# for rate limiting, the three services, data-import (sample data from ./import), and kowl (Redpanda Console) for
+# administration.
 # The service images are built by Spring Boot (buildpacks), not by Compose. From the repository root:
 #
 #   mvn -DskipTests spring-boot:build-image                              # build shop/<service>:latest images
@@ -12,7 +13,8 @@
 #
 # Host ports: API gateway http://localhost:8080 (API + Swagger UI of all services), Eureka http://localhost:8761,
 # Kafka localhost:29092, Schema Registry http://localhost:8085, kowl http://localhost:8090,
-# services directly 8081-8083, Postgres localhost:5433 (database shop).
+# services directly 8081-8083, Postgres localhost:5433 (database shop),
+# Keycloak http://localhost:8180 (admin console: admin/admin; dev users alice, bob, clara, mike, sam - see README).
 #
 # SHOP_IMAGE_TAG selects another image tag, e.g. SHOP_IMAGE_TAG=0.0.1-SNAPSHOT.
 # SHOP_PROFILE selects the Spring profile of the shop containers (default dev; see docs/configuration.md). With
@@ -28,6 +30,11 @@ x-service-env: &service-env
   SCHEMA_REGISTRY_URL: http://schema-registry:8081
   DB_URL: jdbc:postgresql://postgres:5432/shop
   EUREKA_URL: http://discovery-server:8761/eureka/
+  <<: &oauth2-env
+    # Tokens are issued for localhost:8180 (KC_HOSTNAME), also when fetched inside Docker; the keys are read from
+    # keycloak:8080 (docs/adr/0023)
+    OAUTH2_ISSUER_URI: http://localhost:8180/realms/shop
+    OAUTH2_JWK_SET_URI: http://keycloak:8080/realms/shop/protocol/openid-connect/certs
 
 services:
 
@@ -110,6 +117,30 @@ services:
       timeout: 3s
       retries: 10
 
+  # Logins and tokens (docs/adr/0023): realm "shop" with the roles user, clerk, manager, superuser, the clients
+  # shop-web (future web app), shop-cli (dev scripts) and shop-import (data-import), and dev users, all imported from
+  # keycloak/shop-realm.json on first start. Development mode: its own in-container database, no TLS.
+  keycloak:
+    image: quay.io/keycloak/keycloak:26.4
+    command: ["start-dev", "--import-realm"]
+    ports: ["8180:8080"]
+    environment:
+      KC_BOOTSTRAP_ADMIN_USERNAME: admin
+      KC_BOOTSTRAP_ADMIN_PASSWORD: admin
+      # The issuer ("iss") of every token, whichever host name the token was requested through
+      KC_HOSTNAME: http://localhost:8180
+      KC_HOSTNAME_BACKCHANNEL_DYNAMIC: "true"
+      KC_HEALTH_ENABLED: "true"
+    volumes:
+      - ./keycloak/shop-realm.json:/opt/keycloak/data/import/shop-realm.json:ro
+    healthcheck:
+      # The image has no curl: ask the management port with bash
+      test: ["CMD-SHELL", "exec 3<>/dev/tcp/localhost/9000 && printf 'GET /health/ready HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n' >&3 && grep -q '\"UP\"' <&3"]
+      interval: 5s
+      timeout: 3s
+      retries: 30
+      start_period: 10s
+
   # Eureka registry (ADR-0020). The services register here; the gateway resolves lb://<service> against it.
   # Dashboard: http://localhost:8761
   discovery-server:
@@ -137,6 +168,7 @@ services:
       EUREKA_URL: http://discovery-server:8761/eureka/
       REDIS_HOST: redis
       GATEWAY_CORS_ALLOWED_ORIGINS: http://localhost:3000
+      <<: *oauth2-env
     depends_on:
       discovery-server: { condition: service_started }
       redis: { condition: service_healthy }
@@ -190,10 +222,14 @@ services:
       CATALOG_URL: http://catalog-service:8081
       INVENTORY_URL: http://inventory-service:8083
       IMPORT_ONLY_IF_EMPTY: "true"
+      # Client credentials of the shop-import client (a superuser), see keycloak/shop-realm.json
+      TOKEN_URL: http://keycloak:8080/realms/shop/protocol/openid-connect/token
+      IMPORT_CLIENT_SECRET: import-dev-secret
     entrypoint: ["sh", "/import-data.sh", "/import"]
     depends_on:
       catalog-service: { condition: service_started }
       inventory-service: { condition: service_started }
+      keycloak: { condition: service_healthy }
     restart: "no"
 
   # kowl (Redpanda Console): browse topics, decode Avro messages, inspect schemas and consumer groups

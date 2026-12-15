@@ -19,3 +19,7 @@ eureka:
 
 # Tests set the datasource and Kafka directly, not through the settings of application.yml
 shop.required-settings: ""
+
+# Tests sign in with spring-security-test's jwt(); the decoder is built but never called
+OAUTH2_ISSUER_URI: http://localhost:1/realms/test
+OAUTH2_JWK_SET_URI: http://localhost:1/never-called

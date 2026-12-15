@@ -26,6 +26,11 @@
             <groupId>com.example.shop</groupId>
             <artifactId>shop-config-check</artifactId>
         </dependency>
+        <!-- OAuth2 resource server with the shop's roles (docs/adr/0023) -->
+        <dependency>
+            <groupId>com.example.shop</groupId>
+            <artifactId>shop-security</artifactId>
+        </dependency>
         <!-- Platform libraries -->
         <dependency>
             <groupId>com.example.shop</groupId>
@@ -131,6 +136,11 @@
         <dependency>
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-starter-test</artifactId>
+            <scope>test</scope>
+        </dependency>
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-security-oauth2-resource-server-test</artifactId>
             <scope>test</scope>
         </dependency>
         <dependency>

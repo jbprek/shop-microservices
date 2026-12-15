@@ -6,6 +6,8 @@ DB_PASSWORD: orders
 KAFKA_BOOTSTRAP_SERVERS: localhost:29092
 SCHEMA_REGISTRY_URL: http://localhost:8085
 EUREKA_URL: http://localhost:8761/eureka/
+OAUTH2_ISSUER_URI: http://localhost:8180/realms/shop
+OAUTH2_JWK_SET_URI: http://localhost:8180/realms/shop/protocol/openid-connect/certs
 
 management:
   endpoint:

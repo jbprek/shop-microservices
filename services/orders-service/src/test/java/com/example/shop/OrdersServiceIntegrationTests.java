@@ -89,7 +89,7 @@ class OrdersServiceIntegrationTests {
 					List.of(new Shortage(productId, 5, 1)), Instant.now()));
 
 			awaitStatus(orderId, "REJECTED");
-			assertThat(mvc.get().uri("/api/orders/{id}", orderId)).bodyJson()
+			assertThat(mvc.get().with(Tokens.customer("alice")).uri("/api/orders/{id}", orderId)).bodyJson()
 					.extractingPath("$.closingReason").asString().contains("Insufficient stock");
 			probe.awaitEvent(OrderRejected.class, orderId);
 		}
@@ -179,15 +179,15 @@ class OrdersServiceIntegrationTests {
 
 	private MockMvcTester.MockMvcRequestBuilder orderRequest(UUID productId, int quantity) {
 
-		return mvc.post().uri("/api/orders")
+		return mvc.post().with(Tokens.customer("alice")).uri("/api/orders")
 				.contentType(MediaType.APPLICATION_JSON)
 				.content("""
-						{ "customerId": "alice", "items": [ { "productId": "%s", "quantity": %d } ] }
+						{ "items": [ { "productId": "%s", "quantity": %d } ] }
 						""".formatted(productId, quantity));
 	}
 
 	private void awaitStatus(String orderId, String status) {
-		await().atMost(TIMEOUT).untilAsserted(() -> assertThat(mvc.get().uri("/api/orders/{id}", orderId))
+		await().atMost(TIMEOUT).untilAsserted(() -> assertThat(mvc.get().with(Tokens.customer("alice")).uri("/api/orders/{id}", orderId))
 				.bodyJson().extractingPath("$.status").isEqualTo(status));
 	}
 }
