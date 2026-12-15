@@ -1,5 +1,5 @@
-# Full system: Confluent Kafka (KRaft) + Schema Registry, kafka-init (topics + Avro schemas), one Postgres per
-# service, the three services, and kowl (Redpanda Console) for administration.
+# Full system: Confluent Kafka (KRaft) + Schema Registry, kafka-init (topics + Avro schemas), one Postgres with a
+# schema and a role per service, the three services, and kowl (Redpanda Console) for administration.
 # The service images are built by Spring Boot (buildpacks), not by Compose. From the repository root:
 #
 #   mvn -DskipTests spring-boot:build-image                              # build shop/<service>:latest images
@@ -9,7 +9,7 @@
 #   docker compose -f docker/docker-compose.yml down -v                  # stop and delete data
 #
 # Host ports: Kafka localhost:29092, Schema Registry http://localhost:8085, kowl http://localhost:8090,
-# services 8081-8083, databases 5433-5435.
+# services 8081-8083, Postgres localhost:5433 (database shop).
 #
 # SHOP_IMAGE_TAG selects another image tag, e.g. SHOP_IMAGE_TAG=0.0.1-SNAPSHOT.
 
@@ -19,19 +19,7 @@ name: shop-microservices
 x-service-env: &service-env
   SPRING_KAFKA_BOOTSTRAP_SERVERS: kafka:9092
   SCHEMA_REGISTRY_URL: http://schema-registry:8081
-  SPRING_DATASOURCE_USERNAME: shop
-  SPRING_DATASOURCE_PASSWORD: shop
-
-x-postgres: &postgres
-  image: postgres:17-alpine
-  environment: &postgres-env
-    POSTGRES_USER: shop
-    POSTGRES_PASSWORD: shop
-  healthcheck:
-    test: ["CMD-SHELL", "pg_isready -U shop"]
-    interval: 5s
-    timeout: 3s
-    retries: 10
+  SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/shop
 
 services:
 
@@ -97,56 +85,55 @@ services:
     entrypoint: ["bash", "/kafka-init.sh"]
     restart: "no"
 
-  catalog-db:
-    <<: *postgres
-    environment:
-      <<: *postgres-env
-      POSTGRES_DB: catalog
+  # One instance, one schema + login role per service, created by postgres/init.sql (ADR-0018).
+  # The superuser (postgres/postgres) is for administration only.
+  postgres:
+    image: postgres:17-alpine
     ports: ["5433:5432"]
-
-  orders-db:
-    <<: *postgres
     environment:
-      <<: *postgres-env
-      POSTGRES_DB: orders
-    ports: ["5434:5432"]
-
-  inventory-db:
-    <<: *postgres
-    environment:
-      <<: *postgres-env
-      POSTGRES_DB: inventory
-    ports: ["5435:5432"]
+      POSTGRES_DB: shop
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+    volumes:
+      - ./postgres/init.sql:/docker-entrypoint-initdb.d/init.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d shop"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
 
   catalog-service:
     image: shop/catalog-service:${SHOP_IMAGE_TAG:-latest}
     ports: ["8081:8081"]
     environment:
       <<: *service-env
-      SPRING_DATASOURCE_URL: jdbc:postgresql://catalog-db:5432/catalog
+      SPRING_DATASOURCE_USERNAME: catalog
+      SPRING_DATASOURCE_PASSWORD: catalog
     depends_on:
       kafka-init: { condition: service_completed_successfully }
-      catalog-db: { condition: service_healthy }
+      postgres: { condition: service_healthy }
 
   orders-service:
     image: shop/orders-service:${SHOP_IMAGE_TAG:-latest}
     ports: ["8082:8082"]
     environment:
       <<: *service-env
-      SPRING_DATASOURCE_URL: jdbc:postgresql://orders-db:5432/orders
+      SPRING_DATASOURCE_USERNAME: orders
+      SPRING_DATASOURCE_PASSWORD: orders
     depends_on:
       kafka-init: { condition: service_completed_successfully }
-      orders-db: { condition: service_healthy }
+      postgres: { condition: service_healthy }
 
   inventory-service:
     image: shop/inventory-service:${SHOP_IMAGE_TAG:-latest}
     ports: ["8083:8083"]
     environment:
       <<: *service-env
-      SPRING_DATASOURCE_URL: jdbc:postgresql://inventory-db:5432/inventory
+      SPRING_DATASOURCE_USERNAME: inventory
+      SPRING_DATASOURCE_PASSWORD: inventory
     depends_on:
       kafka-init: { condition: service_completed_successfully }
-      inventory-db: { condition: service_healthy }
+      postgres: { condition: service_healthy }
 
   # kowl (Redpanda Console): browse topics, decode Avro messages, inspect schemas and consumer groups
   kowl:

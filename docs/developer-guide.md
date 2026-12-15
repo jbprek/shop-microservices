@@ -73,13 +73,15 @@ Each service's schema is owned by Flyway: `src/main/resources/db/migration` in t
 
 ### Add a new service
 
-1. Copy a service directory, rename package (`com.example.shop.<name>`), artifactId, port, database.
+1. Copy a service directory, rename package (`com.example.shop.<name>`), artifactId, port, datasource username/password.
 2. Add it to the root `pom.xml` `<modules>`, `docker/docker-compose.yml` (service with
-   `image: shop/<name>-service:${SHOP_IMAGE_TAG:-latest}`, its own Postgres, and
+   `image: shop/<name>-service:${SHOP_IMAGE_TAG:-latest}`, its own `SPRING_DATASOURCE_USERNAME/PASSWORD`, and
    `depends_on: kafka-init: { condition: service_completed_successfully }`), and `Topics`. Add its topic to `TOPICS`
    and the dead-letter topics of what it consumes to `DLT_TOPICS` in `docker/kafka/kafka-init.sh`.
    Keep the Avro settings of the Kafka section in `application.yml` and the `shop-event-avro` runtime dependency
    ([ADR-0017](adr/0017-avro-schema-registry.md)).
+   Add its role and schema to `docker/postgres/init.sql` (role, schema and password = the service name;
+   [ADR-0018](adr/0018-shared-postgres-schema-per-service.md)), then recreate the volume with `down -v`.
 3. Keep `<spring-boot.build-image.skip>false</spring-boot.build-image.skip>` in its pom, so it gets an image.
 4. Keep `ArchitectureTests` and `TopicProbe` as they are – they work for any service.
 5. Keep `@EnableResilientMethods` and `@EnableScheduling` on the application class, `OutboxResubmission` in
@@ -126,7 +128,7 @@ are excluded as a whole. Keep logic out of these packages – it would go untest
 
 | Symptom | Likely cause | Check |
 |---|---|---|
-| Order stays `PLACED` | inventory-service down, or the `OrderPlaced` never left orders | inventory logs; `event_publication` rows with `completion_date IS NULL` in orders-db |
+| Order stays `PLACED` | inventory-service down, or the `OrderPlaced` never left orders | inventory logs; `event_publication` rows with `completion_date IS NULL` in the `orders` schema |
 | `Unknown product` when ordering a new product | product replica not yet updated (eventual consistency) or orders not consuming | retry after a moment; consumer group lag of `orders-service` in kowl (http://localhost:8090) |
 | Records in `…-dlt` | listener failed after its retries, or failed permanently | DLT headers carry the exception; fix and replay |
 | `Error retrieving Avro schema` / `Subject … not found` when sending | the event's schema is not registered (services do not auto-register) | `docker compose … logs kafka-init`; add the `.avsc`, rerun `docker compose … up kafka-init` |

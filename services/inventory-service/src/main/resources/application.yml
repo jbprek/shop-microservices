@@ -6,9 +6,9 @@ spring:
     name: inventory-service
   # Database per service. Overridden in Docker Compose via SPRING_DATASOURCE_URL.
   datasource:
-    url: jdbc:postgresql://localhost:5435/inventory
-    username: shop
-    password: shop
+    url: jdbc:postgresql://localhost:5433/shop   # schema "inventory", owned by this role (docker/postgres/init.sql)
+    username: inventory
+    password: inventory
     hikari:
       connection-timeout: 2000  # ms; fail fast when the pool is exhausted or the database is down (default 30 s)
   jpa:

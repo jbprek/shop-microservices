@@ -10,7 +10,10 @@
 
 Rules that hold for every service:
 
-* **Database per service.** No service reads another service's tables. Each Postgres runs in its own container.
+* **Database per service.** No service reads another service's tables. Locally the services share one Postgres
+  instance, but each owns its own schema and login role and has no grants on the others
+  ([ADR-0018](adr/0018-shared-postgres-schema-per-service.md)). In production each would typically get its own
+  instance; only the datasource URL changes.
 * **One owned topic per service.** Only the owner writes it; anybody may read it.
 * **No synchronous calls between services.** All collaboration goes through events, so each service stays available
   when the others are down (see §5).

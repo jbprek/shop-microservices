@@ -5,7 +5,7 @@ The [DDD modular monolith](docs/migration-from-modular-monolith.md) (products, o
 
 | Concern | Technology |
 |---|---|
-| Services | Spring Boot 4.1, Java 25, one PostgreSQL database per service |
+| Services | Spring Boot 4.1, Java 25, one schema + role per service in a shared PostgreSQL ([ADR-0018](docs/adr/0018-shared-postgres-schema-per-service.md)) |
 | Architecture inside each service | Hexagonal (ports & adapters) + DDD, expressed and verified with **jMolecules 2025.0** |
 | Reliable publishing | **Spring Modulith 2.1** Event Publication Registry = transactional outbox, externalized to **Kafka** |
 | Reliable consuming | Idempotent consumer (inbox table), retries + per-service dead-letter topics |
@@ -13,7 +13,7 @@ The [DDD modular monolith](docs/migration-from-modular-monolith.md) (products, o
 | Contracts | `shop-event-contracts` records (Published Language); **Avro** on the wire, schemas in **Confluent Schema Registry** (`shop-event-avro`) |
 | API docs | springdoc-openapi 3.1 (Swagger UI per service) |
 | Container images | Built by Spring Boot with Cloud Native Buildpacks (`spring-boot:build-image`), no Dockerfile |
-| Runtime | Docker Compose in `docker/`: Confluent Kafka 8.3 (KRaft) + Schema Registry, `kafka-init` (topics + schemas), 3× Postgres, kowl (Redpanda Console) |
+| Runtime | Docker Compose in `docker/`: Confluent Kafka 8.3 (KRaft) + Schema Registry, `kafka-init` (topics + schemas), 1× Postgres, kowl (Redpanda Console) |
 
 ```mermaid
 flowchart LR
@@ -63,11 +63,11 @@ docker compose -f docker/docker-compose.yml down -v                # stop and re
 Compose only runs images; after changing code, rebuild the image first. See
 [Build container images](docs/developer-guide.md#build-container-images).
 
-| Service | API | Swagger UI | Database (host port) |
+| Service | API | Swagger UI | Postgres schema / role (`localhost:5433/shop`) |
 |---|---|---|---|
-| catalog-service | http://localhost:8081/api/products, http://localhost:8081/api/categories | http://localhost:8081/swagger-ui.html | 5433 |
-| orders-service | http://localhost:8082/api/orders | http://localhost:8082/swagger-ui.html | 5434 |
-| inventory-service | http://localhost:8083/api/inventory | http://localhost:8083/swagger-ui.html | 5435 |
+| catalog-service | http://localhost:8081/api/products, http://localhost:8081/api/categories | http://localhost:8081/swagger-ui.html | `catalog` |
+| orders-service | http://localhost:8082/api/orders | http://localhost:8082/swagger-ui.html | `orders` |
+| inventory-service | http://localhost:8083/api/inventory | http://localhost:8083/swagger-ui.html | `inventory` |
 | Kafka | `localhost:29092` | | |
 
 Build and test on the host:
@@ -83,7 +83,7 @@ parent `pom.xml`, overridable per module or with `-D`). Use `-Djacoco.skip=true`
 JPA entities (`entity` packages), DTOs (`dto` packages) and the integration events are excluded from coverage.
 
 Run a single service from the IDE against the Compose infrastructure:
-`docker compose -f docker/docker-compose.yml up -d kafka orders-db`, then start `OrdersServiceApplication` (defaults point to `localhost`).
+`docker compose -f docker/docker-compose.yml up -d kafka-init postgres`, then start `OrdersServiceApplication` (defaults point to `localhost`).
 
 ---
 

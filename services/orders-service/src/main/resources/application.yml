@@ -6,9 +6,9 @@ spring:
     name: orders-service
   # Database per service. Overridden in Docker Compose via SPRING_DATASOURCE_URL.
   datasource:
-    url: jdbc:postgresql://localhost:5434/orders
-    username: shop
-    password: shop
+    url: jdbc:postgresql://localhost:5433/shop   # schema "orders", owned by this role (docker/postgres/init.sql)
+    username: orders
+    password: orders
     hikari:
       connection-timeout: 2000  # ms; fail fast when the pool is exhausted or the database is down (default 30 s)
   jpa:

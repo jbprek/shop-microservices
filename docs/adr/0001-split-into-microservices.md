@@ -19,6 +19,6 @@ stays in one repository (one Maven reactor) for convenience; nothing at runtime 
 
 * + Independent deployment, scaling and failure isolation (see architecture.md §5).
 * + Each service is small enough to understand completely.
-* − Operational cost: broker, three databases, three pipelines.
+* − Operational cost: broker, three databases (locally three schemas in one instance, ADR-0018), three pipelines.
 * − Eventual consistency between all contexts; distributed workflows need sagas (ADR-0006).
 * − Debugging spans processes – distributed tracing becomes necessary in production.
