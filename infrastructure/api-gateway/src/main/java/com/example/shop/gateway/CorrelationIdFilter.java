@@ -1,25 +1,35 @@
 package com.example.shop.gateway;
 
+import java.io.IOException;
+import java.util.Collections;
+import java.util.Enumeration;
+import java.util.List;
 import java.util.UUID;
 import java.util.regex.Pattern;
 
+import jakarta.servlet.FilterChain;
+import jakarta.servlet.ServletException;
+import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletRequestWrapper;
+import jakarta.servlet.http.HttpServletResponse;
+
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.springframework.cloud.gateway.filter.GatewayFilterChain;
-import org.springframework.cloud.gateway.filter.GlobalFilter;
 import org.springframework.core.Ordered;
+import org.springframework.core.annotation.Order;
 import org.springframework.stereotype.Component;
-import org.springframework.web.server.ServerWebExchange;
-
-import reactor.core.publisher.Mono;
+import org.springframework.web.filter.OncePerRequestFilter;
 
 /**
- * Gives every routed request a correlation id in {@value #HEADER}: a well-formed id sent by the client is kept,
- * otherwise a new one is generated. The id is passed to the service and returned to the client, and each request is
- * logged with it, so a client report can be matched to the gateway's and the service's logs.
+ * Gives every request a correlation id in {@value #HEADER}: a well-formed id sent by the client is kept, otherwise a
+ * new one is generated. The id is passed to the service and returned to the client, and each request is logged with
+ * it, so a client report can be matched to the gateway's and the service's logs.
+ * <p>
+ * First of all filters, so that even requests rejected by CORS or the rate limiter carry the id.
  */
 @Component
-class CorrelationIdFilter implements GlobalFilter, Ordered {
+@Order(Ordered.HIGHEST_PRECEDENCE)
+class CorrelationIdFilter extends OncePerRequestFilter {
 
 	static final String HEADER = "X-Request-Id";
 
@@ -29,27 +39,57 @@ class CorrelationIdFilter implements GlobalFilter, Ordered {
 	private static final Logger log = LoggerFactory.getLogger(CorrelationIdFilter.class);
 
 	@Override
-	public Mono<Void> filter(ServerWebExchange exchange, GatewayFilterChain chain) {
+	protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response, FilterChain chain)
+			throws ServletException, IOException {
 
-		var requestId = requestId(exchange.getRequest().getHeaders().getFirst(HEADER));
-		var request = exchange.getRequest().mutate().headers(headers -> headers.set(HEADER, requestId)).build();
+		var requestId = requestId(request.getHeader(HEADER));
 		var started = System.nanoTime();
 
-		exchange.getResponse().getHeaders().set(HEADER, requestId);
+		response.setHeader(HEADER, requestId);
 
-		return chain.filter(exchange.mutate().request(request).build())
-				.doFinally(signal -> log.info("{} {} {} → {} in {} ms", requestId, request.getMethod(),
-						request.getPath(), exchange.getResponse().getStatusCode(),
-						(System.nanoTime() - started) / 1_000_000));
-	}
-
-	/** Before every other filter, so that even requests rejected by the rate limiter carry the id. */
-	@Override
-	public int getOrder() {
-		return Ordered.HIGHEST_PRECEDENCE;
+		try {
+			chain.doFilter(new WithRequestId(request, requestId), response);
+		} finally {
+			log.info("{} {} {} → {} in {} ms", requestId, request.getMethod(), request.getRequestURI(),
+					response.getStatus(), (System.nanoTime() - started) / 1_000_000);
+		}
 	}
 
 	static String requestId(String incoming) {
 		return incoming != null && VALID.matcher(incoming).matches() ? incoming : UUID.randomUUID().toString();
+	}
+
+	/** The request as the gateway forwards it: with the (possibly replaced) correlation id. */
+	private static final class WithRequestId extends HttpServletRequestWrapper {
+
+		private final String requestId;
+
+		WithRequestId(HttpServletRequest request, String requestId) {
+			super(request);
+			this.requestId = requestId;
+		}
+
+		@Override
+		public String getHeader(String name) {
+			return HEADER.equalsIgnoreCase(name) ? requestId : super.getHeader(name);
+		}
+
+		@Override
+		public Enumeration<String> getHeaders(String name) {
+			return HEADER.equalsIgnoreCase(name) ? Collections.enumeration(List.of(requestId))
+					: super.getHeaders(name);
+		}
+
+		@Override
+		public Enumeration<String> getHeaderNames() {
+
+			var names = Collections.list(super.getHeaderNames());
+
+			if (names.stream().noneMatch(HEADER::equalsIgnoreCase)) {
+				names.add(HEADER);
+			}
+
+			return Collections.enumeration(names);
+		}
 	}
 }

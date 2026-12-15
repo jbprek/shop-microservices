@@ -1,14 +1,16 @@
 package com.example.shop.gateway;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.when;
 
 import java.io.IOException;
 import java.net.InetSocketAddress;
+import java.net.URI;
+import java.net.http.HttpClient;
+import java.net.http.HttpRequest;
+import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
-import java.util.Map;
 
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeEach;
@@ -16,18 +18,11 @@ import org.junit.jupiter.api.Test;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.context.SpringBootTest.WebEnvironment;
 import org.springframework.boot.test.web.server.LocalServerPort;
-import org.springframework.cloud.gateway.filter.ratelimit.RateLimiter;
-import org.springframework.cloud.gateway.filter.ratelimit.RedisRateLimiter;
-import org.springframework.http.HttpHeaders;
-import org.springframework.http.HttpStatus;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
-import org.springframework.test.web.reactive.server.WebTestClient;
 
 import com.sun.net.httpserver.HttpServer;
-
-import reactor.core.publisher.Mono;
 
 /**
  * The gateway against stub services. Instead of Eureka, Spring Cloud's simple discovery client knows one instance per
@@ -55,21 +50,17 @@ class ApiGatewayTests {
 	}
 
 	@LocalServerPort int port;
-	@MockitoBean RedisRateLimiter rateLimiter;
+	@MockitoBean ClientRateLimiter rateLimiter;
 
-	WebTestClient web;
+	final HttpClient http = HttpClient.newHttpClient();
 
 	@BeforeEach
-	void setUp() {
-
-		web = WebTestClient.bindToServer().baseUrl("http://localhost:" + port).build();
-
-		when(rateLimiter.isAllowed(anyString(), any()))
-				.thenReturn(Mono.just(new RateLimiter.Response(true, Map.of("X-RateLimit-Remaining", "39"))));
+	void allowRequests() {
+		when(rateLimiter.tryConsume(anyString())).thenReturn(new ClientRateLimiter.Decision(true, 39));
 	}
 
 	@Test
-	void routesEachApiPathToTheServiceOwningIt() {
+	void routesEachApiPathToTheServiceOwningIt() throws Exception {
 
 		assertRoutedTo("/api/products?size=5", "catalog", "/api/products");
 		assertRoutedTo("/api/categories/123/children", "catalog", "/api/categories/123/children");
@@ -80,77 +71,109 @@ class ApiGatewayTests {
 	}
 
 	@Test
-	void servesEachServicesApiDocsUnderItsName() {
+	void servesEachServicesApiDocsUnderItsName() throws Exception {
 		assertRoutedTo("/orders-service/v3/api-docs", "orders", "/v3/api-docs");
 		assertRoutedTo("/inventory-service/v3/api-docs", "inventory", "/v3/api-docs");
 	}
 
 	@Test
-	void doesNotRouteUnknownPaths() {
-		web.get().uri("/api/unknown").exchange().expectStatus().isNotFound();
-		web.get().uri("/catalog-service/actuator/env").exchange().expectStatus().isNotFound();
+	void doesNotRouteUnknownPaths() throws Exception {
+		assertThat(get("/api/unknown").statusCode()).isEqualTo(404);
+		assertThat(get("/catalog-service/actuator/env").statusCode()).isEqualTo(404);
 	}
 
 	@Test
-	void listsAllServicesInTheSwaggerUi() {
-		web.get().uri("/v3/api-docs/swagger-config").exchange().expectStatus().isOk().expectBody(String.class)
-				.value(config -> assertThat(config).contains("/catalog-service/v3/api-docs",
-						"/orders-service/v3/api-docs", "/inventory-service/v3/api-docs"));
+	void listsAllServicesInTheSwaggerUi() throws Exception {
+
+		var config = get("/v3/api-docs/swagger-config");
+
+		assertThat(config.statusCode()).isEqualTo(200);
+		assertThat(config.body()).contains("/catalog-service/v3/api-docs", "/orders-service/v3/api-docs",
+				"/inventory-service/v3/api-docs");
 	}
 
 	@Test
-	void generatesACorrelationIdAndPassesItOn() {
+	void generatesACorrelationIdAndPassesItOn() throws Exception {
 
-		var response = web.get().uri("/api/products").exchange().expectStatus().isOk().returnResult(String.class);
-		var requestId = response.getResponseHeaders().getFirst(CorrelationIdFilter.HEADER);
+		var response = get("/api/products");
+		var requestId = response.headers().firstValue(CorrelationIdFilter.HEADER).orElseThrow();
 
 		assertThat(requestId).matches("[0-9a-f-]{36}");
 		assertThat(catalog.lastRequestId).isEqualTo(requestId);
 	}
 
 	@Test
-	void keepsAWellFormedCorrelationIdAndReplacesOthers() {
+	void keepsAWellFormedCorrelationIdAndReplacesOthers() throws Exception {
 
-		web.get().uri("/api/orders").header(CorrelationIdFilter.HEADER, "client-trace-1").exchange()
-				.expectHeader().valueEquals(CorrelationIdFilter.HEADER, "client-trace-1");
+		var kept = send(request("/api/orders").header(CorrelationIdFilter.HEADER, "client-trace-1").GET());
+		assertThat(kept.headers().firstValue(CorrelationIdFilter.HEADER)).hasValue("client-trace-1");
 		assertThat(orders.lastRequestId).isEqualTo("client-trace-1");
 
-		web.get().uri("/api/orders").header(CorrelationIdFilter.HEADER, "not valid; <script>").exchange()
-				.expectHeader().value(CorrelationIdFilter.HEADER, id -> assertThat(id).matches("[0-9a-f-]{36}"));
+		var replaced = send(request("/api/orders").header(CorrelationIdFilter.HEADER, "not valid; <script>").GET());
+		assertThat(replaced.headers().firstValue(CorrelationIdFilter.HEADER).orElseThrow()).matches("[0-9a-f-]{36}");
+		assertThat(orders.lastRequestId).isEqualTo(replaced.headers().firstValue(CorrelationIdFilter.HEADER).get());
 	}
 
 	@Test
-	void rejectsClientsOverTheirRateLimit() {
+	void reportsTheRemainingRequestsAndRejectsClientsOverTheirLimit() throws Exception {
 
-		when(rateLimiter.isAllowed(anyString(), any()))
-				.thenReturn(Mono.just(new RateLimiter.Response(false, Map.of("X-RateLimit-Remaining", "0"))));
+		assertThat(get("/api/products").headers().firstValue(RateLimitFilter.REMAINING)).hasValue("39");
 
-		web.get().uri("/api/products").exchange()
-				.expectStatus().isEqualTo(HttpStatus.TOO_MANY_REQUESTS)
-				.expectHeader().valueEquals("X-RateLimit-Remaining", "0")
-				.expectHeader().exists(CorrelationIdFilter.HEADER);
+		when(rateLimiter.tryConsume(anyString())).thenReturn(new ClientRateLimiter.Decision(false, 0));
+		catalog.lastRequestId = null;
+
+		var rejected = get("/api/products");
+
+		assertThat(rejected.statusCode()).isEqualTo(429);
+		assertThat(rejected.headers().firstValue(RateLimitFilter.REMAINING)).hasValue("0");
+		assertThat(rejected.headers().firstValue(CorrelationIdFilter.HEADER)).isPresent();
+		assertThat(catalog.lastRequestId).as("the service was not called").isNull();
 	}
 
 	@Test
-	void answersCorsPreflightsForAllowedOriginsOnly() {
+	void letsRequestsThroughWhenRateLimitingIsUnavailable() throws Exception {
 
-		web.options().uri("/api/products")
-				.header(HttpHeaders.ORIGIN, "http://localhost:3000")
-				.header(HttpHeaders.ACCESS_CONTROL_REQUEST_METHOD, "POST")
-				.exchange()
-				.expectStatus().isOk()
-				.expectHeader().valueEquals(HttpHeaders.ACCESS_CONTROL_ALLOW_ORIGIN, "http://localhost:3000");
+		when(rateLimiter.tryConsume(anyString())).thenThrow(new IllegalStateException("Redis unavailable"));
 
-		web.options().uri("/api/products")
-				.header(HttpHeaders.ORIGIN, "https://evil.example")
-				.header(HttpHeaders.ACCESS_CONTROL_REQUEST_METHOD, "POST")
-				.exchange()
-				.expectStatus().isForbidden();
+		var response = get("/api/inventory");
+
+		assertThat(response.statusCode()).isEqualTo(200);
+		assertThat(response.headers().firstValue(RateLimitFilter.REMAINING)).isEmpty();
 	}
 
-	private void assertRoutedTo(String uri, String service, String path) {
-		web.get().uri(uri).exchange().expectStatus().isOk().expectBody(String.class)
-				.isEqualTo("%s %s".formatted(service, path));
+	@Test
+	void answersCorsPreflightsForAllowedOriginsOnly() throws Exception {
+
+		var allowed = send(request("/api/products").header("Origin", "http://localhost:3000")
+				.header("Access-Control-Request-Method", "POST").method("OPTIONS", HttpRequest.BodyPublishers.noBody()));
+
+		assertThat(allowed.statusCode()).isEqualTo(200);
+		assertThat(allowed.headers().firstValue("Access-Control-Allow-Origin")).hasValue("http://localhost:3000");
+
+		var other = send(request("/api/products").header("Origin", "https://evil.example")
+				.header("Access-Control-Request-Method", "POST").method("OPTIONS", HttpRequest.BodyPublishers.noBody()));
+
+		assertThat(other.statusCode()).isEqualTo(403);
+	}
+
+	private void assertRoutedTo(String uri, String service, String path) throws Exception {
+
+		var response = get(uri);
+
+		assertThat(response.statusCode()).as(uri).isEqualTo(200);
+		assertThat(response.body()).isEqualTo("%s %s".formatted(service, path));
+	}
+
+	private HttpResponse<String> get(String uri) throws Exception {
+		return send(request(uri).GET());
+	}
+
+	private HttpRequest.Builder request(String uri) {
+		return HttpRequest.newBuilder(URI.create("http://localhost:" + port + uri));
+	}
+
+	private HttpResponse<String> send(HttpRequest.Builder request) throws Exception {
+		return http.send(request.build(), HttpResponse.BodyHandlers.ofString());
 	}
 
 	/** A stand-in for a service: answers {@code <name> <path>} and remembers the correlation id it received. */

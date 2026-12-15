@@ -40,6 +40,8 @@
         <springdoc.version>3.1.1</springdoc.version>
         <!-- Eureka + Gateway (ADR-0020). 2025.1.x supports Spring Boot 4.0 and 4.1; 2026.0 requires Boot 4.2 -->
         <spring-cloud.version>2025.1.5</spring-cloud.version>
+        <!-- Gateway rate limiting (token buckets in Redis); the version Spring Cloud Gateway 5.0 is built against -->
+        <bucket4j.version>8.15.0</bucket4j.version>
         <mapstruct.version>1.6.3</mapstruct.version>
         <lombok-mapstruct-binding.version>0.2.0</lombok-mapstruct-binding.version>
         <!-- Avro on the wire (ADR-0017): Confluent's serializers and the Avro version they are built with -->
@@ -85,9 +87,9 @@
                 <version>${springdoc.version}</version>
             </dependency>
             <dependency>
-                <groupId>org.springdoc</groupId>
-                <artifactId>springdoc-openapi-starter-webflux-ui</artifactId>
-                <version>${springdoc.version}</version>
+                <groupId>com.bucket4j</groupId>
+                <artifactId>bucket4j_jdk17-lettuce</artifactId>
+                <version>${bucket4j.version}</version>
             </dependency>
             <dependency>
                 <groupId>org.mapstruct</groupId>

@@ -15,7 +15,7 @@ Rules that hold for every service:
   ([ADR-0018](adr/0018-shared-postgres-schema-per-service.md)). In production each would typically get its own
   instance; only the datasource URL changes.
 * **One owned topic per service.** Only the owner writes it; anybody may read it.
-* **One entry point.** Clients call the API gateway (port 8080), which routes by path to the services it finds in
+* **One entry point.** Clients call the API gateway (Spring Cloud Gateway WebMVC, port 8080), which routes by path to the services it finds in
   Eureka and handles rate limiting, CORS and correlation ids. Services stay reachable directly for debugging
   ([ADR-0020](adr/0020-gateway-and-discovery.md)).
 * **No synchronous calls between services.** All collaboration goes through events, so each service stays available
@@ -25,6 +25,9 @@ Rules that hold for every service:
 * **Data import through the use cases.** CSV imports (initial load, batch updates) call the same use cases as the
   REST API, so they publish the same events; stock is imported after the catalog
   ([ADR-0019](adr/0019-csv-data-import.md)).
+* **Virtual threads everywhere.** Requests, async tasks, schedulers and Kafka listeners run on virtual threads;
+  concurrency is bounded explicitly by the connection pool, the bulkhead and an executor limit
+  ([ADR-0021](adr/0021-virtual-threads.md)).
 * **Avro contracts in Schema Registry.** Events travel as Avro; their schemas are registered by the `kafka-init`
   container, which also creates every topic and dead-letter topic before the services start
   ([ADR-0017](adr/0017-avro-schema-registry.md)).
@@ -133,8 +136,8 @@ flowchart LR
 | Database slow or unreachable | Requests fail after 2 s waiting for a connection; no transaction runs longer than 10 s | Recovers by itself; Kafka records are retried, publications resubmitted |
 | Eureka down | The gateway keeps routing with its cached registry; services retry registration | New or moved instances are seen once it is back |
 | Redis down | The gateway's rate limiter lets every request through (fail open) | Limits apply again once it is back |
-| A service instance starting, DOWN or stopped | Not routed while starting or DOWN; a stopped instance may get requests for up to ~15 s (lease expiry + registry fetch) | Gateway answers `503`/`502` meanwhile; clients retry |
-| One client sends too many requests | Gateway answers `429` with `X-RateLimit-*` headers (20/s, burst 40 per client IP) | Client backs off |
+| A service instance starting, DOWN or stopped | Not routed while starting or DOWN; a stopped instance may get requests for up to ~15 s (lease expiry + registry fetch) | Gateway answers `503` with `Retry-After` meanwhile; clients retry |
+| One client sends too many requests | Gateway answers `429` (20/s, burst 40 per client IP); `X-RateLimit-Remaining` on every response | Client backs off |
 | Too many concurrent product listings | Listings beyond `shop.bulkhead.product-search` get `503` + `Retry-After` | Client retries; writes and event processing keep their connections |
 | Two orders reserve the same product concurrently | Optimistic locking conflict in one transaction | Retried by the error handler; inbox entry rolled back with it |
 | Two HTTP requests change the same aggregate concurrently | Optimistic locking conflict | `@Retryable` on the controller retries up to 3× in a new transaction; then `409` |

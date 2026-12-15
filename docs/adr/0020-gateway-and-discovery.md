@@ -1,6 +1,7 @@
 # ADR-0020: API gateway (Spring Cloud Gateway) with Eureka discovery
 
-**Status:** Accepted. Completes the rate-limiting part of ADR-0016.
+**Status:** Accepted. Completes the rate-limiting part of ADR-0016. Revised: the gateway moved from WebFlux to
+WebMVC on virtual threads (see "Why WebMVC" and ADR-0021).
 
 ## Context
 
@@ -13,18 +14,20 @@ for the way in, from the gateway to the services.
 
 ## Decision
 
-* **`infrastructure/api-gateway`**: Spring Cloud Gateway **Server WebFlux** (Spring Cloud 2025.1, which supports
-  Boot 4.1), on port 8080. It routes by API path, so clients see one API:
+* **`infrastructure/api-gateway`**: Spring Cloud Gateway **Server WebMVC** on virtual threads (Spring Cloud 2025.1,
+  which supports Boot 4.1), on port 8080. Routes are Java (`GatewayRoutes`), by API path, so clients see one API:
   * `/api/products/**`, `/api/categories/**`, `/api/imports/{categories,products}` → `lb://catalog-service`
   * `/api/orders/**` → `lb://orders-service`
   * `/api/inventory/**`, `/api/imports/stock` → `lb://inventory-service`
   * `/<service>/v3/api-docs` → that service's OpenAPI document, for **one Swagger UI** at `/swagger-ui.html` with a
     dropdown per service. The services publish the relative server `/`, so "Try it out" works through the gateway and
     directly.
-* **Rate limiting:** `RequestRateLimiter` on every route, keyed by client IP (`X-Forwarded-For` is not trusted).
-  `RedisRateLimiter` keeps token buckets in Redis, so the limit holds across gateway instances. Defaults are 20
-  requests/s with a burst of 40 (`shop.rate-limit.*`). Over the limit, the gateway answers `429` with
-  `X-RateLimit-*` headers.
+* **Rate limiting:** `RateLimitFilter` on every route, keyed by client IP (`X-Forwarded-For` is not trusted).
+  Bucket4j keeps the token buckets in Redis (`RedisClientRateLimiter`), so the limit holds across gateway instances.
+  Defaults are 20 requests/s with a burst of 40 (`shop.rate-limit.*`). Every response carries
+  `X-RateLimit-Remaining`; over the limit, the gateway answers `429` without calling the service.
+* **Unavailable services:** no registered instance, or an instance that does not answer, gives `503` with
+  `Retry-After` and a problem detail. Responses of reachable services, errors included, pass through unchanged.
 * **Correlation id:** `CorrelationIdFilter` keeps a well-formed `X-Request-Id` from the client or generates one,
   passes it to the service, returns it, and logs each request with it.
 * **CORS** is configured once in the gateway (`GATEWAY_CORS_ALLOWED_ORIGINS`).
@@ -42,10 +45,20 @@ across the instances of a service, health-based routing, and a live view of what
 independent of the platform. On Kubernetes, Spring Cloud Kubernetes discovery (or plain Services) would replace it,
 and only the gateway's discovery dependency would change: routes stay `lb://<service>`.
 
-### Why WebFlux
+### Why WebMVC
 
-It is the original gateway with the most complete filter set, including the Redis rate limiter. It is reactive
-(Netty), unlike the servlet services, but the gateway contains almost no code of its own.
+The gateway started on WebFlux, the original and most complete variant. It moved to WebMVC so that every component
+uses one programming model: blocking servlet code on virtual threads (ADR-0021). Virtual threads give a blocking
+proxy the concurrency that was the reason for the reactive stack, and filters and tests become plain code.
+
+What WebMVC lacks and how it is covered:
+
+* No `default-filters` and no `globalcors` in configuration: the routes are written in Java, and one helper applies
+  the same filters to every route (error mapping → rate limiting → load balancing). CORS and the correlation id are
+  servlet filters in front of everything.
+* Its `Bucket4jFilterFunctions.rateLimit` fails the request when Redis is down. `RateLimitFilter` uses Bucket4j
+  directly and fails open instead.
+* A route whose service has no instance would answer `500`; the error-mapping filter turns that into `503`.
 
 ## Consequences
 
@@ -58,7 +71,7 @@ It is the original gateway with the most complete filter set, including the Redi
 * − If Redis is unavailable, the limiter lets requests through (fail open), and the API stays up without rate
   limiting.
 * − If Eureka is unavailable, the gateway keeps routing with its cached registry, but new instances are not seen.
-* − Netty keeps its buffers in direct memory. The buildpack's 10 MB default broke responses under load, so the
-  gateway image sets `-XX:MaxDirectMemorySize=64M`.
+* − A little more own code than with WebFlux (routes, rate limit filter, error mapping), all covered by
+  `ApiGatewayTests` and `UnavailableServiceTests`.
 * − All three new containers are single instances in Compose. Production would need several gateway and Eureka
   instances (peers), and Redis with replication.

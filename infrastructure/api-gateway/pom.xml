@@ -13,17 +13,17 @@
 
     <artifactId>api-gateway</artifactId>
     <name>api-gateway</name>
-    <description>Single entry point: routing via Eureka, rate limiting, CORS, correlation ids, one Swagger UI (ADR-0020)</description>
+    <description>Single entry point on Spring MVC and virtual threads: routing via Eureka, rate limiting, CORS, correlation ids, one Swagger UI (ADR-0020)</description>
 
     <properties>
         <spring-boot.build-image.skip>false</spring-boot.build-image.skip>
     </properties>
 
     <dependencies>
-        <!-- Spring Cloud Gateway on WebFlux (reactive) -->
+        <!-- Spring Cloud Gateway on Spring MVC, running on virtual threads -->
         <dependency>
             <groupId>org.springframework.cloud</groupId>
-            <artifactId>spring-cloud-starter-gateway-server-webflux</artifactId>
+            <artifactId>spring-cloud-starter-gateway-server-webmvc</artifactId>
         </dependency>
         <!-- Resolves lb://<service> against the Eureka registry, with client-side load balancing -->
         <dependency>
@@ -32,8 +32,12 @@
         </dependency>
         <!-- Request rate limiting: token buckets kept in Redis, shared by all gateway instances -->
         <dependency>
-            <groupId>org.springframework.boot</groupId>
-            <artifactId>spring-boot-starter-data-redis-reactive</artifactId>
+            <groupId>com.bucket4j</groupId>
+            <artifactId>bucket4j_jdk17-lettuce</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>io.lettuce</groupId>
+            <artifactId>lettuce-core</artifactId>
         </dependency>
         <dependency>
             <groupId>org.springframework.boot</groupId>
@@ -42,7 +46,7 @@
         <!-- One Swagger UI for the API docs of all services -->
         <dependency>
             <groupId>org.springdoc</groupId>
-            <artifactId>springdoc-openapi-starter-webflux-ui</artifactId>
+            <artifactId>springdoc-openapi-starter-webmvc-ui</artifactId>
         </dependency>
 
         <dependency>
@@ -50,32 +54,5 @@
             <artifactId>spring-boot-starter-test</artifactId>
             <scope>test</scope>
         </dependency>
-        <dependency>
-            <groupId>org.springframework.boot</groupId>
-            <artifactId>spring-boot-starter-webflux-test</artifactId>
-            <scope>test</scope>
-        </dependency>
     </dependencies>
-
-    <build>
-        <plugins>
-            <plugin>
-                <groupId>org.springframework.boot</groupId>
-                <artifactId>spring-boot-maven-plugin</artifactId>
-                <configuration>
-                    <image>
-                        <env>
-                            <!--
-                              The buildpack's memory calculator limits direct memory to 10 MB. Netty (the gateway's
-                              server and client) keeps its buffers there; with 10 MB a burst of concurrent requests
-                              fails with OutOfDirectMemoryError and truncated responses.
-                            -->
-                            <BPE_DELIM_JAVA_TOOL_OPTIONS xml:space="preserve"> </BPE_DELIM_JAVA_TOOL_OPTIONS>
-                            <BPE_APPEND_JAVA_TOOL_OPTIONS>-XX:MaxDirectMemorySize=64M</BPE_APPEND_JAVA_TOOL_OPTIONS>
-                        </env>
-                    </image>
-                </configuration>
-            </plugin>
-        </plugins>
-    </build>
 </project>

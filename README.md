@@ -5,13 +5,13 @@ The [DDD modular monolith](docs/migration-from-modular-monolith.md) (products, o
 
 | Concern | Technology |
 |---|---|
-| Services | Spring Boot 4.1, Java 25, one schema + role per service in a shared PostgreSQL ([ADR-0018](docs/adr/0018-shared-postgres-schema-per-service.md)) |
+| Services | Spring Boot 4.1, Java 25 with **virtual threads** ([ADR-0021](docs/adr/0021-virtual-threads.md)), one schema + role per service in a shared PostgreSQL ([ADR-0018](docs/adr/0018-shared-postgres-schema-per-service.md)) |
 | Architecture inside each service | Hexagonal (ports & adapters) + DDD, expressed and verified with **jMolecules 2025.0** |
 | Reliable publishing | **Spring Modulith 2.1** Event Publication Registry = transactional outbox, externalized to **Kafka** |
 | Reliable consuming | Idempotent consumer (inbox table), retries + per-service dead-letter topics |
 | Cross-service workflow | Choreographed **saga** for stock reservation |
 | Contracts | `shop-event-contracts` records (Published Language); **Avro** on the wire, schemas in **Confluent Schema Registry** (`shop-event-avro`) |
-| Edge | **Spring Cloud Gateway** (WebFlux) as single entry point: routing via **Eureka** discovery, per-client rate limiting (Redis), CORS, correlation ids ([ADR-0020](docs/adr/0020-gateway-and-discovery.md)) |
+| Edge | **Spring Cloud Gateway** (WebMVC, virtual threads) as single entry point: routing via **Eureka** discovery, per-client rate limiting (Redis), CORS, correlation ids ([ADR-0020](docs/adr/0020-gateway-and-discovery.md)) |
 | API docs | springdoc-openapi 3.1: Swagger UI per service, and one for all services in the gateway |
 | Container images | Built by Spring Boot with Cloud Native Buildpacks (`spring-boot:build-image`), no Dockerfile |
 | Runtime | Docker Compose in `docker/`: Confluent Kafka 8.3 (KRaft) + Schema Registry, `kafka-init` (topics + schemas), 1× Postgres, Eureka, gateway + Redis, kowl (Redpanda Console) |
@@ -211,7 +211,7 @@ shop-microservices/
 │   └── inventory-service/          … + StockAllocation domain service
 ├── infrastructure/
 │   ├── discovery-server/           Eureka registry
-│   └── api-gateway/                Spring Cloud Gateway: routes, rate limiting, CORS, correlation ids, Swagger UI
+│   └── api-gateway/                Spring Cloud Gateway (WebMVC): routes, rate limiting, CORS, correlation ids, Swagger UI
 ├── docker/
 │   ├── docker-compose.yml          full system; services run the images built by spring-boot:build-image
 │   ├── kafka/kafka-init.sh         creates topics + dead-letter topics, registers the Avro schemas

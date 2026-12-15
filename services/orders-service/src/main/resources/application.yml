@@ -4,6 +4,17 @@ server:
 spring:
   application:
     name: orders-service
+  # Requests, @Async (outbox externalization), @Scheduled and Kafka listeners run on virtual threads (docs/adr/0021)
+  threads:
+    virtual:
+      enabled: true
+  task:
+    execution:
+      simple:
+        # Virtual threads come without a pool, so nothing caps concurrent @Async tasks any more. Each event
+        # externalization needs a database connection; a bulk import must not start hundreds at once and exhaust the
+        # pool (10). 8 = the size of the platform-thread pool used before.
+        concurrency-limit: 8
   # Database per service. Overridden in Docker Compose via SPRING_DATASOURCE_URL.
   datasource:
     url: jdbc:postgresql://localhost:5433/shop   # schema "orders", owned by this role (docker/postgres/init.sql)

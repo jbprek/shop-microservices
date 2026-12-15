@@ -49,7 +49,7 @@ If the endpoint changes an existing aggregate, copy the `@Retryable(includes = O
 client gets `409` only if every attempt conflicts. An expensive read can get a `@ConcurrencyLimit` on its application
 service method (rejected calls answer `503`). See [ADR-0016](adr/0016-resilience.md).
 An endpoint under a path prefix the service does not own yet (e.g. a new `/api/returns`) needs a route in
-`infrastructure/api-gateway/src/main/resources/application.yml`, and a case in `ApiGatewayTests`
+`infrastructure/api-gateway/src/main/java/com/example/shop/gateway/GatewayRoutes.java`, and a case in `ApiGatewayTests`
 ([ADR-0020](adr/0020-gateway-and-discovery.md)).
 
 ### Add a field to an aggregate
@@ -102,8 +102,9 @@ Each service's schema is owned by Flyway: `src/main/resources/db/migration` in t
 4. Keep `ArchitectureTests` and `TopicProbe` as they are – they work for any service.
 5. Keep the `eureka` section of `application.yml` and the `spring-cloud-starter-netflix-eureka-client` dependency, and
    set `EUREKA_URL` in Compose (via `x-service-env`) plus `depends_on: discovery-server`. In the gateway, add routes
-   for its API paths and its `/<name>-service/v3/api-docs`, and add it to `springdoc.swagger-ui.urls`
-   ([ADR-0020](adr/0020-gateway-and-discovery.md)).
+   for its API paths and its `/<name>-service/v3/api-docs` (`GatewayRoutes`), and add it to
+   `springdoc.swagger-ui.urls` ([ADR-0020](adr/0020-gateway-and-discovery.md)). Keep `spring.threads.virtual` and
+   `spring.task.execution.simple.concurrency-limit` in `application.yml` ([ADR-0021](adr/0021-virtual-threads.md)).
 6. Keep `@EnableResilientMethods` and `@EnableScheduling` on the application class, `OutboxResubmission` in
    `adapter/out/messaging`, the `409`/`503` handlers in `ApiExceptionHandler`, and the timeout and staleness settings
    in `application.yml` ([ADR-0016](adr/0016-resilience.md)).
@@ -134,7 +135,7 @@ mvn -pl services/orders-service -am -DskipTests spring-boot:build-image      # o
 | Domain unit tests | `*/domain/*Test` | invariants, state machines, allocation – no Spring, milliseconds |
 | Contract tests | `ContractSerializationTests`, `AvroRoundTripTests` | every event round-trips through JSON (outbox) and through Avro + registry (wire); `.avsc` files equal the generated schemas |
 | Architecture | `ArchitectureTests` (each service) | hexagonal, DDD, framework-free domain, Kafka/OpenAPI confinement |
-| Gateway | `ApiGatewayTests` | routes, API docs, correlation id, CORS, `429` – against stub services found through Spring Cloud's simple discovery client, with a mocked rate limiter (no Eureka, no Redis) |
+| Gateway | `ApiGatewayTests`, `UnavailableServiceTests`, `RedisClientRateLimiterTests` | routes, API docs, correlation id, CORS, `429`, fail-open, `503` for missing or unreachable instances – against stub services found through Spring Cloud's simple discovery client, with a mocked rate limiter (no Eureka, no Redis) |
 | Service integration | `*ServiceIntegrationTests`, `*ImportIntegrationTests` | `@SpringBootTest` + `@EmbeddedKafka` + H2: REST in, events out; other services simulated by publishing their events |
 | System | `scripts/smoke-test.sh` | the real thing: buildpack images run with `docker/docker-compose.yml` |
 
@@ -160,6 +161,8 @@ are excluded as a whole. Keep logic out of these packages – it would go untest
 | Services do not start | they wait for `kafka-init` to finish successfully | `docker compose … ps -a`, `logs kafka-init` |
 | Gateway answers `503` right after start | the service is not registered yet, still DOWN while starting, or not in the gateway's copy of the registry | wait ~15 s; http://localhost:8761 shows the instances and their status |
 | Gateway answers `429` | the client exceeded 20 requests/s (burst 40) | back off; tune `shop.rate-limit.*` in the gateway |
+| Gateway logs `Rate limiting unavailable` | Redis down: requests pass unlimited | `docker compose … ps redis`; limiting resumes by itself |
+| `Hikari … Connection is not available` under load | more concurrent work than 10 connections: with virtual threads only explicit limits bound concurrency | check `spring.task.execution.simple.concurrency-limit` and the bulkhead ([ADR-0021](adr/0021-virtual-threads.md)) |
 | Service logs `Cannot execute request on any known server` | discovery-server not running (e.g. service started from the IDE) | start `discovery-server`, or set `EUREKA_ENABLED=false` |
 | No sample data after `up` | `data-import` skipped (catalog not empty) or failed | `docker compose … logs data-import`; run `./scripts/import-data.sh docker/import` |
 | Stock rows stay `pending` | inventory has not received the products' `ProductRegistered` (inventory down, consumer lag) | consumer group `inventory-service` in kowl; rerun the import |
