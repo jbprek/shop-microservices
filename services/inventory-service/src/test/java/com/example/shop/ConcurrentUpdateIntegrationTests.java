@@ -30,7 +30,10 @@ import com.example.shop.inventory.port.in.InventoryManagement;
  */
 @SpringBootTest(webEnvironment = WebEnvironment.RANDOM_PORT)
 @ActiveProfiles("test")
-@EmbeddedKafka(partitions = 1, topics = { Topics.CATALOG_PRODUCTS, Topics.ORDERS, Topics.INVENTORY_RESERVATIONS })
+// Topics and dead-letter topics are created by kafka-init.sh in Docker; here by the embedded broker
+@EmbeddedKafka(partitions = 1,
+		topics = { Topics.CATALOG_PRODUCTS, Topics.ORDERS, Topics.INVENTORY_RESERVATIONS,
+				Topics.CATALOG_PRODUCTS + ".inventory-service-dlt", Topics.ORDERS + ".inventory-service-dlt" })
 class ConcurrentUpdateIntegrationTests {
 
 	static final int REQUESTS = 4;

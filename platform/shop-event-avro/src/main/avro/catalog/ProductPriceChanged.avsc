@@ -1,0 +1,44 @@
+{
+  "type": "record",
+  "name": "ProductPriceChanged",
+  "namespace": "com.example.platform.events.avro.catalog",
+  "doc": "The list price of a product changed. Key: productId.",
+  "fields": [
+    {
+      "name": "eventId",
+      "type": {
+        "type": "string",
+        "logicalType": "uuid"
+      },
+      "doc": "Unique per event; consumers de-duplicate on it"
+    },
+    {
+      "name": "occurredAt",
+      "type": {
+        "type": "long",
+        "logicalType": "timestamp-micros"
+      }
+    },
+    {
+      "name": "productId",
+      "type": {
+        "type": "string",
+        "logicalType": "uuid"
+      }
+    },
+    {
+      "name": "price",
+      "type": {
+        "type": "bytes",
+        "logicalType": "decimal",
+        "precision": 19,
+        "scale": 4
+      }
+    },
+    {
+      "name": "currency",
+      "type": "string",
+      "doc": "ISO 4217"
+    }
+  ]
+}

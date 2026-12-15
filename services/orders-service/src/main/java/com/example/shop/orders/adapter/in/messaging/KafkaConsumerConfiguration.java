@@ -1,17 +1,13 @@
 package com.example.shop.orders.adapter.in.messaging;
 
-import org.apache.kafka.clients.admin.NewTopic;
 import org.apache.kafka.common.TopicPartition;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
-import org.springframework.kafka.config.TopicBuilder;
 import org.springframework.kafka.core.KafkaOperations;
 import org.springframework.kafka.listener.DeadLetterPublishingRecoverer;
 import org.springframework.kafka.listener.DefaultErrorHandler;
 import org.springframework.kafka.support.ExponentialBackOffWithMaxRetries;
 
-import com.example.platform.events.Topics;
 import com.example.platform.kernel.DomainException;
 import com.example.platform.kernel.ResourceNotFoundException;
 
@@ -26,6 +22,9 @@ import com.example.platform.kernel.ResourceNotFoundException;
  * in application.yml). See docs/adr/0016.
  * <p>
  * Spring Boot applies the single {@link DefaultErrorHandler} bean to all {@code @KafkaListener} containers.
+ * <p>
+ * The dead-letter topics are created, like all topics, by {@code docker/kafka/kafka-init.sh} at startup (ADR-0017);
+ * a topic consumed here needs its {@link #deadLetterTopic(String)} added there.
  */
 @Configuration(proxyBeanMethods = false)
 class KafkaConsumerConfiguration {
@@ -52,20 +51,5 @@ class KafkaConsumerConfiguration {
 				IllegalArgumentException.class);
 
 		return handler;
-	}
-
-	// Dead-letter topics for the topics this service consumes. Owned by this service, because only it writes them.
-
-	@Bean
-	NewTopic catalogProductsDeadLetterTopic(@Value("${shop.kafka.partitions:3}") int partitions,
-			@Value("${shop.kafka.replicas:1}") int replicas) {
-		return TopicBuilder.name(deadLetterTopic(Topics.CATALOG_PRODUCTS)).partitions(partitions).replicas(replicas)
-				.build();
-	}
-
-	@Bean
-	NewTopic inventoryReservationsDeadLetterTopic(@Value("${shop.kafka.partitions:3}") int partitions,
-			@Value("${shop.kafka.replicas:1}") int replicas) {
-		return TopicBuilder.name(deadLetterTopic(Topics.INVENTORY_RESERVATIONS)).partitions(partitions).replicas(replicas).build();
 	}
 }

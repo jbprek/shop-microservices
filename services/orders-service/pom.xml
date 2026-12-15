@@ -30,6 +30,12 @@
             <groupId>com.example.shop</groupId>
             <artifactId>shop-event-contracts</artifactId>
         </dependency>
+        <!-- Avro wire format: only the Kafka serializer/deserializer classes named in application.yml use it -->
+        <dependency>
+            <groupId>com.example.shop</groupId>
+            <artifactId>shop-event-avro</artifactId>
+            <scope>runtime</scope>
+        </dependency>
 
         <!-- Spring Boot -->
         <dependency>

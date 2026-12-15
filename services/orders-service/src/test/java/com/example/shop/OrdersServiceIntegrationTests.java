@@ -11,6 +11,7 @@ import java.util.UUID;
 
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.http.HttpStatus;
@@ -42,8 +43,10 @@ import com.jayway.jsonpath.JsonPath;
 @SpringBootTest
 @AutoConfigureMockMvc
 @ActiveProfiles("test")
+// Topics and dead-letter topics are created by kafka-init.sh in Docker; here by the embedded broker
 @EmbeddedKafka(partitions = 1,
-		topics = { Topics.CATALOG_PRODUCTS, Topics.ORDERS, Topics.INVENTORY_RESERVATIONS })
+		topics = { Topics.CATALOG_PRODUCTS, Topics.ORDERS, Topics.INVENTORY_RESERVATIONS,
+				Topics.CATALOG_PRODUCTS + ".orders-service-dlt", Topics.INVENTORY_RESERVATIONS + ".orders-service-dlt" })
 class OrdersServiceIntegrationTests {
 
 	static final Duration TIMEOUT = Duration.ofSeconds(20);
@@ -51,6 +54,7 @@ class OrdersServiceIntegrationTests {
 	@Autowired MockMvcTester mvc;
 	@Autowired KafkaTemplate<Object, Object> kafka;
 	@Autowired EmbeddedKafkaBroker broker;
+	@Value("${spring.kafka.properties.schema.registry.url}") String schemaRegistry;
 	@Autowired ProductReplicas replicas;
 
 	@Test
@@ -58,7 +62,7 @@ class OrdersServiceIntegrationTests {
 
 		var productId = givenCatalogProduct("4.50");
 
-		try (var probe = new TopicProbe(broker, Topics.ORDERS)) {
+		try (var probe = new TopicProbe(broker, schemaRegistry, Topics.ORDERS)) {
 
 			var orderId = placeOrder(productId, 2);
 
@@ -77,7 +81,7 @@ class OrdersServiceIntegrationTests {
 
 		var productId = givenCatalogProduct("4.50");
 
-		try (var probe = new TopicProbe(broker, Topics.ORDERS)) {
+		try (var probe = new TopicProbe(broker, schemaRegistry, Topics.ORDERS)) {
 
 			var orderId = placeOrder(productId, 5);
 
@@ -100,7 +104,7 @@ class OrdersServiceIntegrationTests {
 
 		var orderId = UUID.randomUUID();
 
-		try (var deadLetters = new TopicProbe(broker, Topics.INVENTORY_RESERVATIONS + ".orders-service-dlt")) {
+		try (var deadLetters = new TopicProbe(broker, schemaRegistry, Topics.INVENTORY_RESERVATIONS + ".orders-service-dlt")) {
 
 			var sent = System.nanoTime();
 			publish(Topics.INVENTORY_RESERVATIONS, StockReserved.of(orderId, Instant.now()));

@@ -10,10 +10,10 @@ The [DDD modular monolith](docs/migration-from-modular-monolith.md) (products, o
 | Reliable publishing | **Spring Modulith 2.1** Event Publication Registry = transactional outbox, externalized to **Kafka** |
 | Reliable consuming | Idempotent consumer (inbox table), retries + per-service dead-letter topics |
 | Cross-service workflow | Choreographed **saga** for stock reservation |
-| Contracts | `shop-event-contracts` library (Published Language), JSON on the wire |
+| Contracts | `shop-event-contracts` records (Published Language); **Avro** on the wire, schemas in **Confluent Schema Registry** (`shop-event-avro`) |
 | API docs | springdoc-openapi 3.1 (Swagger UI per service) |
 | Container images | Built by Spring Boot with Cloud Native Buildpacks (`spring-boot:build-image`), no Dockerfile |
-| Runtime | Docker Compose in `docker/` (Kafka in KRaft mode, 3× Postgres, optional Kafka UI) |
+| Runtime | Docker Compose in `docker/`: Confluent Kafka 8.3 (KRaft) + Schema Registry, `kafka-init` (topics + schemas), 3× Postgres, kowl (Redpanda Console) |
 
 ```mermaid
 flowchart LR
@@ -48,11 +48,17 @@ Requirements: Docker (with Compose), JDK 25 and Maven 3.9. Spring Boot builds th
 
 ```bash
 mvn -DskipTests spring-boot:build-image                            # builds shop/{catalog,orders,inventory}-service images
-docker compose -f docker/docker-compose.yml up -d                  # starts everything
+docker compose -f docker/docker-compose.yml up -d                  # starts everything (kafka-init creates topics + registers schemas first)
 ./scripts/smoke-test.sh                                            # walks through the whole flow: categories, product, stock, orders (needs curl + jq)
-docker compose -f docker/docker-compose.yml --profile tools up -d  # optional: Kafka UI on http://localhost:8090
+docker compose -f docker/docker-compose.yml logs kafka-init        # topics created, schemas registered
 docker compose -f docker/docker-compose.yml down -v                # stop and remove data
 ```
+
+| Tool | URL |
+|---|---|
+| kowl (Redpanda Console): topics, Avro messages, schemas, consumer groups | http://localhost:8090 |
+| Schema Registry REST API, e.g. `/subjects` | http://localhost:8085 |
+| Kafka for clients on the host | `localhost:29092` |
 
 Compose only runs images; after changing code, rebuild the image first. See
 [Build container images](docs/developer-guide.md#build-container-images).
@@ -157,12 +163,15 @@ shop-microservices/
 ├── pom.xml                         reactor + version alignment (Boot, Modulith, jMolecules, springdoc), image config
 ├── platform/
 │   ├── shop-shared-kernel/         Money, DomainException, ResourceNotFoundException, Page
-│   └── shop-event-contracts/       integration events (records) + topic names
+│   ├── shop-event-contracts/       integration events (records) + topic names
+│   └── shop-event-avro/            Avro schemas (.avsc), generated classes, Kafka serializer/deserializer
 ├── services/
 │   ├── catalog-service/            com.example.shop.catalog.{domain,application,port,adapter} + category tree
 │   ├── orders-service/             … + product replica, saga replies
 │   └── inventory-service/          … + StockAllocation domain service
-├── docker/docker-compose.yml       full system; services run the images built by spring-boot:build-image
+├── docker/
+│   ├── docker-compose.yml          full system; services run the images built by spring-boot:build-image
+│   └── kafka/kafka-init.sh         creates topics + dead-letter topics, registers the Avro schemas
 ├── scripts/smoke-test.sh
 └── docs/
 ```

@@ -14,8 +14,11 @@ Rules that hold for every service:
 * **One owned topic per service.** Only the owner writes it; anybody may read it.
 * **No synchronous calls between services.** All collaboration goes through events, so each service stays available
   when the others are down (see §5).
-* **Independent deployability.** Services share only two small libraries (shared kernel, event contracts), versioned
-  with the repository ([ADR-0008](adr/0008-shared-contracts-library.md)).
+* **Independent deployability.** Services share only small libraries (shared kernel, event contracts, and the Avro
+  wire format `shop-event-avro`), versioned with the repository ([ADR-0008](adr/0008-shared-contracts-library.md)).
+* **Avro contracts in Schema Registry.** Events travel as Avro; their schemas are registered by the `kafka-init`
+  container, which also creates every topic and dead-letter topic before the services start
+  ([ADR-0017](adr/0017-avro-schema-registry.md)).
 
 ## 2. Context map
 
@@ -111,6 +114,8 @@ flowchart LR
 | What fails | Effect | Recovery |
 |---|---|---|
 | Kafka down | APIs keep working; events accumulate as failed publications | `OutboxResubmission` resubmits them every minute; also on restart |
+| Schema Registry down | Sends and receives fail once a schema is not cached yet; publications fail and are retried | Resubmitted / redelivered once it is back |
+| Event without a registered schema | Send fails (`auto.register.schemas: false`), publication marked failed | Add the `.avsc`, rerun `kafka-init` |
 | catalog-service down | Orders can still be placed (replica); no new products/prices | Catches up from its topic when back |
 | inventory-service down | Orders stay `PLACED` | Consumes the backlog when back; orders get confirmed/rejected |
 | orders-service down | Inventory replies wait in Kafka | Consumed on restart |
@@ -129,5 +134,4 @@ flowchart LR
   break or time-limit; per-client rate limiting belongs in a gateway ([ADR-0016](adr/0016-resilience.md)).
 * **Kubernetes manifests** – Compose only. Each service already exposes liveness/readiness probes
   (`/actuator/health/liveness`, `/actuator/health/readiness`).
-* **Schema registry** – contracts are shared as a Java library ([ADR-0008](adr/0008-shared-contracts-library.md)).
 * **Authentication, tracing, metrics export** – out of scope for the example.

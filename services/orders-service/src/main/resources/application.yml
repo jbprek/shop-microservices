@@ -23,8 +23,17 @@ spring:
       enabled: true
   kafka:
     bootstrap-servers: localhost:29092   # SPRING_KAFKA_BOOTSTRAP_SERVERS in Docker Compose
+    # Avro on the wire (docs/adr/0017). Read by the Confluent serializer and deserializer below.
+    properties:
+      schema.registry.url: ${SCHEMA_REGISTRY_URL:http://localhost:8085}
+      # The schemas are registered by docker/kafka/kafka-init.sh, not by the services: an event whose schema is not
+      # registered fails to send instead of creating an unreviewed contract. Subjects: one per event type.
+      auto.register.schemas: false
+      use.latest.version: false
+      normalize.schemas: true
     producer:
-      value-serializer: org.springframework.kafka.support.serializer.JacksonJsonSerializer
+      # Converts the contract records to the classes generated from the .avsc files (shop-event-avro)
+      value-serializer: com.example.platform.avro.IntegrationEventAvroSerializer
       acks: all
       properties:
         enable.idempotence: true
@@ -40,14 +49,14 @@ spring:
       # dead-letters, instead of crashing the consumer in a loop
       value-deserializer: org.springframework.kafka.support.serializer.ErrorHandlingDeserializer
       properties:
-        spring.deserializer.value.delegate.class: org.springframework.kafka.support.serializer.JacksonJsonDeserializer
-        # The producer adds a type header (fully qualified class name); only contract classes are accepted
-        spring.json.trusted.packages: com.example.platform.events.catalog,com.example.platform.events.orders,com.example.platform.events.inventory
+        # Reads Avro (writer schema from Schema Registry) and returns the contract record, so @KafkaHandler
+        # dispatches on the record type
+        spring.deserializer.value.delegate.class: com.example.platform.avro.IntegrationEventAvroDeserializer
   modulith:
     events:
       kafka:
-        # Keep the JacksonJsonSerializer configured above. Spring Modulith's default JSON support pre-serializes
-        # events to byte[] for a ByteArraySerializer, which the serializer above would then encode a second time.
+        # Hand the event object to the Avro serializer above. Spring Modulith's JSON support would pre-serialize it
+        # to a JSON string first.
         enable-json: false
       externalization:
         enabled: true
@@ -61,9 +70,6 @@ spring:
         resubmitted: 5m
 
 shop:
-  kafka:
-    partitions: 3
-    replicas: 1
   # Periodic retry of event publications that failed to reach Kafka (OutboxResubmission)
   outbox:
     resubmit-interval: 1m

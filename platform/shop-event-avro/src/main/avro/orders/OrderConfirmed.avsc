@@ -1,0 +1,30 @@
+{
+  "type": "record",
+  "name": "OrderConfirmed",
+  "namespace": "com.example.platform.events.avro.orders",
+  "doc": "Stock was reserved for the order. Key: orderId.",
+  "fields": [
+    {
+      "name": "eventId",
+      "type": {
+        "type": "string",
+        "logicalType": "uuid"
+      },
+      "doc": "Unique per event; consumers de-duplicate on it"
+    },
+    {
+      "name": "occurredAt",
+      "type": {
+        "type": "long",
+        "logicalType": "timestamp-micros"
+      }
+    },
+    {
+      "name": "orderId",
+      "type": {
+        "type": "string",
+        "logicalType": "uuid"
+      }
+    }
+  ]
+}

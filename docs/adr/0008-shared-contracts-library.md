@@ -1,6 +1,7 @@
 # ADR-0008: Share event contracts as a small Java library; aggregates record contract events
 
-**Status:** Accepted
+**Status:** Accepted. The wire format (JSON with a type header) is replaced by Avro with Schema Registry in
+[ADR-0017](0017-avro-schema-registry.md); the contract records described here stay.
 
 ## Context
 
@@ -12,7 +13,7 @@ per-service copies of the classes, or a shared library.
 * `platform/shop-event-contracts`: plain Java records (JSON-friendly types only), the `IntegrationEvent` interface
   and topic names. Depends only on `jmolecules-events`.
 * JSON on the wire with Spring Kafka's type header (fully qualified class name); consumers trust only the contract
-  packages.
+  packages. *(Superseded by [ADR-0017](0017-avro-schema-registry.md): Avro + Schema Registry.)*
 * `platform/shop-shared-kernel`: `Money` and base exceptions. Never appears in events.
 * **Aggregates record the contract events directly** instead of internal domain events that an adapter would map.
   The events are deliberately designed as the domain's published facts, and a mapping layer would duplicate every

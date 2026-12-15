@@ -11,6 +11,7 @@ import java.util.UUID;
 
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.http.MediaType;
@@ -36,8 +37,10 @@ import com.example.platform.events.orders.OrderedItem;
 @SpringBootTest
 @AutoConfigureMockMvc
 @ActiveProfiles("test")
+// Topics and dead-letter topics are created by kafka-init.sh in Docker; here by the embedded broker
 @EmbeddedKafka(partitions = 1,
-		topics = { Topics.CATALOG_PRODUCTS, Topics.ORDERS, Topics.INVENTORY_RESERVATIONS })
+		topics = { Topics.CATALOG_PRODUCTS, Topics.ORDERS, Topics.INVENTORY_RESERVATIONS,
+				Topics.CATALOG_PRODUCTS + ".inventory-service-dlt", Topics.ORDERS + ".inventory-service-dlt" })
 class InventoryServiceIntegrationTests {
 
 	static final Duration TIMEOUT = Duration.ofSeconds(20);
@@ -45,6 +48,7 @@ class InventoryServiceIntegrationTests {
 	@Autowired MockMvcTester mvc;
 	@Autowired KafkaTemplate<Object, Object> kafka;
 	@Autowired EmbeddedKafkaBroker broker;
+	@Value("${spring.kafka.properties.schema.registry.url}") String schemaRegistry;
 
 	@Test
 	void reservesStockForPlacedOrdersAndReleasesOnCancellation() {
@@ -53,7 +57,7 @@ class InventoryServiceIntegrationTests {
 		var orderId = UUID.randomUUID();
 		var items = List.of(new OrderedItem(productId, 3));
 
-		try (var probe = new TopicProbe(broker, Topics.INVENTORY_RESERVATIONS)) {
+		try (var probe = new TopicProbe(broker, schemaRegistry, Topics.INVENTORY_RESERVATIONS)) {
 
 			publish(Topics.ORDERS, OrderPlaced.of(orderId, "alice", items, new BigDecimal("13.50"), "EUR", Instant.now()));
 
@@ -73,14 +77,14 @@ class InventoryServiceIntegrationTests {
 		var scarce = givenProductWithStock(1);
 		var orderId = UUID.randomUUID();
 
-		try (var probe = new TopicProbe(broker, Topics.INVENTORY_RESERVATIONS)) {
+		try (var probe = new TopicProbe(broker, schemaRegistry, Topics.INVENTORY_RESERVATIONS)) {
 
 			publish(Topics.ORDERS, OrderPlaced.of(orderId, "bob",
 					List.of(new OrderedItem(plenty, 2), new OrderedItem(scarce, 5)), new BigDecimal("40"), "EUR",
 					Instant.now()));
 
 			var reply = probe.awaitEvent(StockReservationFailed.class, orderId);
-			assertThat(reply.value()).contains(scarce.toString()).doesNotContain(plenty.toString());
+			assertThat(reply.value().toString()).contains(scarce.toString()).doesNotContain(plenty.toString());
 
 			awaitReserved(plenty, 0);
 			awaitReserved(scarce, 0);

@@ -15,7 +15,8 @@ to Kafka can fail in between, in either order.
   with the business change.
 * **Relay:** `spring-modulith-events-kafka` externalizes them after commit. Selection and routing are explicit
   (`EventExternalizationConfiguration`: all `IntegrationEvent`s → the service's topic, key = `partitionKey()`).
-* Producer: JSON values (`JacksonJsonSerializer`, type header), `acks=all`, idempotence enabled.
+* Producer: JSON values (`JacksonJsonSerializer`, type header), `acks=all`, idempotence enabled. *(Values are Avro
+  since [ADR-0017](0017-avro-schema-registry.md).)*
 * Incomplete publications are resubmitted on restart.
 
 Alternatives considered: Debezium CDC on an outbox table (more infrastructure, best throughput), hand-written outbox

@@ -19,10 +19,13 @@
 1. Add a record to `platform/shop-event-contracts` in the owning service's package, implementing
    `IntegrationEvent` (with `eventId`, `occurredAt`, a static `of(...)` factory and `partitionKey()` returning the
    aggregate id). Add it to `ContractSerializationTests.events()`.
-2. Record it in the aggregate method that causes it (`domainEvents.add(...)`).
-3. Nothing else: the application service already publishes pulled events; the service's
+2. Give it a wire format in `platform/shop-event-avro`: an `.avsc` in `src/main/avro/<context>/` (namespace
+   `com.example.platform.events.avro.<context>`), a case in both directions of `AvroEventMapper`, and the event in
+   `AvroRoundTripTests.events()`. `kafka-init.sh` registers every `.avsc` it finds; no change there.
+3. Record it in the aggregate method that causes it (`domainEvents.add(...)`).
+4. Nothing else: the application service already publishes pulled events; the service's
    `KafkaEventPublicationConfiguration` routes every `IntegrationEvent` to its topic.
-4. Assert it in the service's integration test with `TopicProbe.awaitEvent(NewEvent.class, id)`.
+5. Assert it in the service's integration test with `TopicProbe.awaitEvent(NewEvent.class, id)`.
 
 ### React to another service's event
 
@@ -31,7 +34,8 @@
 2. Guard it: `if (inbox.firstDelivery(event)) { … }`.
 3. Translate the event into a **primary port** call. Add the port method and implement it in an application
    service. No business logic in the listener.
-4. If it is a new topic for this service, add its dead-letter topic bean to `KafkaConsumerConfiguration`.
+4. If it is a new topic for this service, add its dead-letter topic (`<topic>.<service>-dlt`) to `DLT_TOPICS` in
+   `docker/kafka/kafka-init.sh` and to the service's `@EmbeddedKafka(topics = …)` in the integration tests.
    Signal failures a retry cannot fix with a `DomainException` or `ResourceNotFoundException`: they skip the backoff
    and go straight to the dead-letter topic ([ADR-0016](adr/0016-resilience.md)).
 5. Test it by publishing the event with `KafkaTemplate` in the integration test and awaiting the effect.
@@ -71,7 +75,11 @@ Each service's schema is owned by Flyway: `src/main/resources/db/migration` in t
 
 1. Copy a service directory, rename package (`com.example.shop.<name>`), artifactId, port, database.
 2. Add it to the root `pom.xml` `<modules>`, `docker/docker-compose.yml` (service with
-   `image: shop/<name>-service:${SHOP_IMAGE_TAG:-latest}` + its own Postgres), and `Topics`.
+   `image: shop/<name>-service:${SHOP_IMAGE_TAG:-latest}`, its own Postgres, and
+   `depends_on: kafka-init: { condition: service_completed_successfully }`), and `Topics`. Add its topic to `TOPICS`
+   and the dead-letter topics of what it consumes to `DLT_TOPICS` in `docker/kafka/kafka-init.sh`.
+   Keep the Avro settings of the Kafka section in `application.yml` and the `shop-event-avro` runtime dependency
+   ([ADR-0017](adr/0017-avro-schema-registry.md)).
 3. Keep `<spring-boot.build-image.skip>false</spring-boot.build-image.skip>` in its pom, so it gets an image.
 4. Keep `ArchitectureTests` and `TopicProbe` as they are – they work for any service.
 5. Keep `@EnableResilientMethods` and `@EnableScheduling` on the application class, `OutboxResubmission` in
@@ -101,7 +109,7 @@ mvn -pl services/orders-service -am -DskipTests spring-boot:build-image      # o
 | Level | Where | What |
 |---|---|---|
 | Domain unit tests | `*/domain/*Test` | invariants, state machines, allocation – no Spring, milliseconds |
-| Contract test | `ContractSerializationTests` | every event round-trips through JSON |
+| Contract tests | `ContractSerializationTests`, `AvroRoundTripTests` | every event round-trips through JSON (outbox) and through Avro + registry (wire); `.avsc` files equal the generated schemas |
 | Architecture | `ArchitectureTests` (each service) | hexagonal, DDD, framework-free domain, Kafka/OpenAPI confinement |
 | Service integration | `*ServiceIntegrationTests` | `@SpringBootTest` + `@EmbeddedKafka` + H2: REST in, events out; other services simulated by publishing their events |
 | System | `scripts/smoke-test.sh` | the real thing: buildpack images run with `docker/docker-compose.yml` |
@@ -119,8 +127,10 @@ are excluded as a whole. Keep logic out of these packages – it would go untest
 | Symptom | Likely cause | Check |
 |---|---|---|
 | Order stays `PLACED` | inventory-service down, or the `OrderPlaced` never left orders | inventory logs; `event_publication` rows with `completion_date IS NULL` in orders-db |
-| `Unknown product` when ordering a new product | product replica not yet updated (eventual consistency) or orders not consuming | retry after a moment; consumer group lag of `orders-service` in Kafka UI |
-| Records in `…-dlt` | listener failed 3× | DLT headers carry the exception; fix and replay |
-| `The class '…' is not in the trusted packages` | event class outside the contract packages | add the package to `spring.json.trusted.packages` |
+| `Unknown product` when ordering a new product | product replica not yet updated (eventual consistency) or orders not consuming | retry after a moment; consumer group lag of `orders-service` in kowl (http://localhost:8090) |
+| Records in `…-dlt` | listener failed after its retries, or failed permanently | DLT headers carry the exception; fix and replay |
+| `Error retrieving Avro schema` / `Subject … not found` when sending | the event's schema is not registered (services do not auto-register) | `docker compose … logs kafka-init`; add the `.avsc`, rerun `docker compose … up kafka-init` |
+| `kafka-init` exits with HTTP 409 | the changed `.avsc` is not BACKWARD compatible with the registered version | add fields with defaults only, or introduce a new event type |
+| `No Avro schema for …` | a new event record without a case in `AvroEventMapper` | add the `.avsc` and the mapper case |
 | `IllegalTransactionStateException` from `IdempotentConsumer` | listener method missing `@Transactional` | annotate the `@KafkaHandler` method |
-| Services start before topics exist | normal on first start | listeners retry until the owner created the topic |
+| Services do not start | they wait for `kafka-init` to finish successfully | `docker compose … ps -a`, `logs kafka-init` |

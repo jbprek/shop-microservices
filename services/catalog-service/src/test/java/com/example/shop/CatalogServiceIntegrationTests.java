@@ -6,6 +6,7 @@ import java.util.UUID;
 
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.http.HttpStatus;
@@ -32,11 +33,12 @@ class CatalogServiceIntegrationTests {
 
 	@Autowired MockMvcTester mvc;
 	@Autowired EmbeddedKafkaBroker broker;
+	@Value("${spring.kafka.properties.schema.registry.url}") String schemaRegistry;
 
 	@Test
 	void publishesProductLifecycleEvents() throws Exception {
 
-		try (var probe = new TopicProbe(broker, Topics.CATALOG_PRODUCTS)) {
+		try (var probe = new TopicProbe(broker, schemaRegistry, Topics.CATALOG_PRODUCTS)) {
 
 			var productId = registerProduct();
 
@@ -48,7 +50,7 @@ class CatalogServiceIntegrationTests {
 					.content("{ \"price\": 5.20, \"currency\": \"EUR\" }"))
 					.hasStatusOk();
 
-			assertThat(probe.awaitEvent(ProductPriceChanged.class, productId).value()).contains("5.2");
+			assertThat(probe.awaitEvent(ProductPriceChanged.class, productId).value().toString()).contains("price=5.2");
 
 			assertThat(mvc.post().uri("/api/products/{id}/discontinue", productId)).hasStatusOk();
 

@@ -1,0 +1,57 @@
+{
+  "type": "record",
+  "name": "StockReservationFailed",
+  "namespace": "com.example.platform.events.avro.inventory",
+  "doc": "Not all lines could be served; nothing was reserved. Key: orderId.",
+  "fields": [
+    {
+      "name": "eventId",
+      "type": {
+        "type": "string",
+        "logicalType": "uuid"
+      },
+      "doc": "Unique per event; consumers de-duplicate on it"
+    },
+    {
+      "name": "occurredAt",
+      "type": {
+        "type": "long",
+        "logicalType": "timestamp-micros"
+      }
+    },
+    {
+      "name": "orderId",
+      "type": {
+        "type": "string",
+        "logicalType": "uuid"
+      }
+    },
+    {
+      "name": "shortages",
+      "type": {
+        "type": "array",
+        "items": {
+          "type": "record",
+          "name": "Shortage",
+          "fields": [
+            {
+              "name": "productId",
+              "type": {
+                "type": "string",
+                "logicalType": "uuid"
+              }
+            },
+            {
+              "name": "requested",
+              "type": "int"
+            },
+            {
+              "name": "available",
+              "type": "int"
+            }
+          ]
+        }
+      }
+    }
+  ]
+}

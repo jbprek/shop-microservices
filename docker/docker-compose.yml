@@ -1,11 +1,15 @@
-# Full system: Kafka (KRaft), one Postgres per service, three services, optional Kafka UI.
+# Full system: Confluent Kafka (KRaft) + Schema Registry, kafka-init (topics + Avro schemas), one Postgres per
+# service, the three services, and kowl (Redpanda Console) for administration.
 # The service images are built by Spring Boot (buildpacks), not by Compose. From the repository root:
 #
 #   mvn -DskipTests spring-boot:build-image                              # build shop/<service>:latest images
 #   docker compose -f docker/docker-compose.yml up -d                    # start
 #   ./scripts/smoke-test.sh                                              # walk through the whole flow
-#   docker compose -f docker/docker-compose.yml --profile tools up -d    # also start Kafka UI on http://localhost:8090
+#   docker compose -f docker/docker-compose.yml logs kafka-init          # topics created, schemas registered
 #   docker compose -f docker/docker-compose.yml down -v                  # stop and delete data
+#
+# Host ports: Kafka localhost:29092, Schema Registry http://localhost:8085, kowl http://localhost:8090,
+# services 8081-8083, databases 5433-5435.
 #
 # SHOP_IMAGE_TAG selects another image tag, e.g. SHOP_IMAGE_TAG=0.0.1-SNAPSHOT.
 
@@ -14,6 +18,7 @@ name: shop-microservices
 
 x-service-env: &service-env
   SPRING_KAFKA_BOOTSTRAP_SERVERS: kafka:9092
+  SCHEMA_REGISTRY_URL: http://schema-registry:8081
   SPRING_DATASOURCE_USERNAME: shop
   SPRING_DATASOURCE_PASSWORD: shop
 
@@ -31,10 +36,12 @@ x-postgres: &postgres
 services:
 
   kafka:
-    image: apache/kafka:4.1.0
+    image: confluentinc/cp-kafka:8.3.1
     ports:
       - "29092:29092"   # for services/tools running on the host
     environment:
+      # Single-node KRaft (no ZooKeeper): this node is broker and controller
+      CLUSTER_ID: c2hvcC1taWNyb3NlcnZpY2Vz
       KAFKA_NODE_ID: 1
       KAFKA_PROCESS_ROLES: broker,controller
       KAFKA_LISTENERS: PLAINTEXT://:9092,CONTROLLER://:9093,EXTERNAL://:29092
@@ -47,13 +54,48 @@ services:
       KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: 1
       KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: 1
       KAFKA_GROUP_INITIAL_REBALANCE_DELAY_MS: 0
-      # Topics are created by the services (NewTopic beans) with explicit partition counts
+      # Topics are created by kafka-init (docker/kafka/kafka-init.sh) with explicit partition counts
       KAFKA_AUTO_CREATE_TOPICS_ENABLE: "false"
     healthcheck:
-      test: ["CMD-SHELL", "/opt/kafka/bin/kafka-broker-api-versions.sh --bootstrap-server localhost:9092 > /dev/null 2>&1"]
+      test: ["CMD-SHELL", "kafka-broker-api-versions --bootstrap-server localhost:9092 > /dev/null 2>&1"]
       interval: 5s
       timeout: 10s
       retries: 20
+
+  schema-registry:
+    image: confluentinc/cp-schema-registry:8.3.1
+    ports:
+      - "8085:8081"     # 8081 on the host is catalog-service
+    environment:
+      SCHEMA_REGISTRY_HOST_NAME: schema-registry
+      SCHEMA_REGISTRY_KAFKASTORE_BOOTSTRAP_SERVERS: kafka:9092
+      SCHEMA_REGISTRY_LISTENERS: http://0.0.0.0:8081
+    depends_on:
+      kafka: { condition: service_healthy }
+    healthcheck:
+      # The image has no curl
+      test: ["CMD", "python3", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8081/subjects', timeout=3)"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  # One-shot: creates the topics and dead-letter topics and registers the Avro schemas, then exits.
+  # The services start only after it succeeded.
+  kafka-init:
+    image: confluentinc/cp-kafka:8.3.1
+    depends_on:
+      kafka: { condition: service_healthy }
+      schema-registry: { condition: service_healthy }
+    environment:
+      BROKER: kafka:9092
+      SCHEMA_REGISTRY_URL: http://schema-registry:8081
+      PARTITIONS: 3
+      REPLICATION_FACTOR: 1
+    volumes:
+      - ./kafka/kafka-init.sh:/kafka-init.sh:ro
+      - ../platform/shop-event-avro/src/main/avro:/schemas:ro
+    entrypoint: ["bash", "/kafka-init.sh"]
+    restart: "no"
 
   catalog-db:
     <<: *postgres
@@ -83,7 +125,7 @@ services:
       <<: *service-env
       SPRING_DATASOURCE_URL: jdbc:postgresql://catalog-db:5432/catalog
     depends_on:
-      kafka: { condition: service_healthy }
+      kafka-init: { condition: service_completed_successfully }
       catalog-db: { condition: service_healthy }
 
   orders-service:
@@ -93,7 +135,7 @@ services:
       <<: *service-env
       SPRING_DATASOURCE_URL: jdbc:postgresql://orders-db:5432/orders
     depends_on:
-      kafka: { condition: service_healthy }
+      kafka-init: { condition: service_completed_successfully }
       orders-db: { condition: service_healthy }
 
   inventory-service:
@@ -103,15 +145,25 @@ services:
       <<: *service-env
       SPRING_DATASOURCE_URL: jdbc:postgresql://inventory-db:5432/inventory
     depends_on:
-      kafka: { condition: service_healthy }
+      kafka-init: { condition: service_completed_successfully }
       inventory-db: { condition: service_healthy }
 
-  kafka-ui:
-    image: kafbat/kafka-ui:latest
-    profiles: ["tools"]
-    ports: ["8090:8080"]
+  # kowl (Redpanda Console): browse topics, decode Avro messages, inspect schemas and consumer groups
+  kowl:
+    image: docker.redpanda.com/redpandadata/console:v2.7.0
+    ports:
+      - "8090:8080"
+    entrypoint: /bin/sh
+    command: -c 'echo "$$CONSOLE_CONFIG_FILE" > /tmp/config.yml; /app/console'
     environment:
-      KAFKA_CLUSTERS_0_NAME: shop
-      KAFKA_CLUSTERS_0_BOOTSTRAPSERVERS: kafka:9092
+      CONFIG_FILEPATH: /tmp/config.yml
+      CONSOLE_CONFIG_FILE: |
+        kafka:
+          brokers: ["kafka:9092"]
+          schemaRegistry:
+            enabled: true
+            urls: ["http://schema-registry:8081"]
     depends_on:
       kafka: { condition: service_healthy }
+      schema-registry: { condition: service_healthy }
+    restart: unless-stopped

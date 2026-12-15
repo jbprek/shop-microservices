@@ -9,13 +9,17 @@
 | `shop.inventory.reservations.v1` | inventory-service | orderId | `StockReserved`, `StockReservationFailed` | orders |
 | `<topic>.<service>-dlt` | the consuming service | as source | records that failed 4 retries, or failed permanently at once | operators |
 
-Names are constants in `com.example.platform.events.Topics`. Topics are created by the services at startup
-(`NewTopic` beans, 3 partitions, replication factor from `shop.kafka.replicas`); broker auto-creation is disabled.
+Names are constants in `com.example.platform.events.Topics`. All topics, the dead-letter topics included, are created
+at startup by the one-shot `kafka-init` container ([`docker/kafka/kafka-init.sh`](../docker/kafka/kafka-init.sh): 3
+partitions, replication factor 1, both configurable via its environment). The services start only after it succeeded
+and create no topics themselves; broker auto-creation is disabled. Integration tests get their topics from
+`@EmbeddedKafka(topics = …)`.
 
 ## Event catalogue
 
-All events implement `IntegrationEvent` (`eventId`, `occurredAt`, `partitionKey()`), live in
-`platform/shop-event-contracts`, and are JSON records.
+All events implement `IntegrationEvent` (`eventId`, `occurredAt`, `partitionKey()`) and live in
+`platform/shop-event-contracts` as Java records: that is what the services' code uses. On the wire they are
+**Avro**, one schema per event type in `platform/shop-event-avro/src/main/avro` ([ADR-0017](adr/0017-avro-schema-registry.md)).
 
 | Event | Fields | Consumer reaction |
 |---|---|---|
@@ -30,17 +34,42 @@ All events implement `IntegrationEvent` (`eventId`, `occurredAt`, `partitionKey(
 | `StockReserved` | orderId | orders: `PLACED → CONFIRMED` |
 | `StockReservationFailed` | orderId, shortages[productId, requested, available] | orders: `PLACED → REJECTED` |
 
-Example on the wire (value; the header `__TypeId__` holds the class name):
+## Wire format: Avro + Schema Registry
+
+* **Schemas:** `platform/shop-event-avro/src/main/avro/<context>/<Event>.avsc`, namespace
+  `com.example.platform.events.avro.<context>`. Logical types: `uuid` (ids), `timestamp-micros` (`occurredAt`),
+  `decimal(19,4)` (amounts); optional texts are `["null","string"]`. `avro-maven-plugin` generates classes from them.
+* **Subjects:** one per event type, named after the record (`RecordNameStrategy`), e.g.
+  `com.example.platform.events.avro.orders.OrderPlaced`. A topic carries several event types, so the default
+  one-subject-per-topic naming does not fit. Dead-letter topics reuse the same subjects.
+* **Registration:** `kafka-init.sh` registers every `.avsc` file at startup. The services run with
+  `auto.register.schemas: false`: an event without a registered schema fails to send instead of publishing an
+  unreviewed contract. Integration tests use an in-memory registry (`mock://shop-<service>`) with auto-registration.
+* **Serializer:** `IntegrationEventAvroSerializer` maps the contract record to the generated class
+  (`AvroEventMapper`) and writes it with Confluent's `KafkaAvroSerializer` (magic byte + schema id + Avro binary).
+  `byte[]` values pass through unchanged, so dead-lettered undeserializable records keep their original bytes.
+* **Deserializer:** `IntegrationEventAvroDeserializer` reads with the writer's schema from the registry into the
+  generated class and maps it back to the contract record, so listeners keep dispatching on record types. An event
+  type the mapper does not know stays an Avro record and lands in the listener's `isDefault` handler.
+* Any Avro client can read the topics, e.g. `kafka-avro-console-consumer` in the `schema-registry` container, or
+  **kowl** on http://localhost:8090.
+
+Excerpt of `orders/OrderPlaced.avsc`:
 
 ```json
 {
-  "eventId": "6f0c0c9e-1f7a-4f0e-9b7e-8a3e8a1b2c3d",
-  "occurredAt": "2026-12-08T09:15:02.481Z",
-  "orderId": "0b8f4b4e-3b8e-4c55-9d2b-5b1f6f5a9e21",
-  "customerId": "alice",
-  "items": [ { "productId": "c1d2…", "quantity": 3 } ],
-  "total": 13.50,
-  "currency": "EUR"
+  "type": "record", "name": "OrderPlaced", "namespace": "com.example.platform.events.avro.orders",
+  "fields": [
+    { "name": "eventId",    "type": { "type": "string", "logicalType": "uuid" } },
+    { "name": "occurredAt", "type": { "type": "long", "logicalType": "timestamp-micros" } },
+    { "name": "orderId",    "type": { "type": "string", "logicalType": "uuid" } },
+    { "name": "customerId", "type": "string" },
+    { "name": "items", "type": { "type": "array", "items": { "type": "record", "name": "OrderPlacedItem",
+        "fields": [ { "name": "productId", "type": { "type": "string", "logicalType": "uuid" } },
+                    { "name": "quantity", "type": "int" } ] } } },
+    { "name": "total",      "type": { "type": "bytes", "logicalType": "decimal", "precision": 19, "scale": 4 } },
+    { "name": "currency",   "type": "string" }
+  ]
 }
 ```
 
@@ -91,8 +120,8 @@ class OrderEventsListener {
 }
 ```
 
-* **Deserialization:** `ErrorHandlingDeserializer` → `JacksonJsonDeserializer`, type from the `__TypeId__` header,
-  restricted to the contract packages (`spring.json.trusted.packages`). `@KafkaHandler` dispatches by type.
+* **Deserialization:** `ErrorHandlingDeserializer` → `IntegrationEventAvroDeserializer` (Avro → contract record).
+  `@KafkaHandler` dispatches by record type. Undeserializable records go to the dead-letter topic.
 * **Idempotency (inbox):** `IdempotentConsumer` inserts the `eventId` into `inbox_processed_events` and skips known
   ids. Because it shares the transaction with the use case, either both commit or neither does.
 * **Errors:** `DefaultErrorHandler` retries up to 4× with exponential backoff (1 s, 2 s, 4 s, 8 s), each time in a
@@ -106,9 +135,11 @@ class OrderEventsListener {
 
 | Change | Allowed? | How |
 |---|---|---|
-| Add an optional field | ✅ | Consumers on the old library ignore unknown properties (Jackson default in Spring Kafka's deserializer: unknown properties are ignored) – verify with a contract test before relying on it |
-| Add a new event type | ✅ | Old consumers hit the `isDefault` handler and ignore it |
-| Rename/remove a field, change a type or meaning | ❌ | Publish a new event type, or a new topic (`.v2`) and run both during migration |
-| Move an event to another package | ❌ | The class name is the type header |
+| Add an optional field | ✅ | Add it to the `.avsc` **with a default**, to the record and to `AvroEventMapper`. Schema Registry checks BACKWARD compatibility when `kafka-init.sh` registers the new version; old consumers ignore the field (Avro schema resolution) |
+| Add a new event type | ✅ | New `.avsc` + record + both `AvroEventMapper` directions; `kafka-init.sh` picks the file up. Old consumers hit the `isDefault` handler and ignore it |
+| Rename/remove a field, change a type or meaning | ❌ | Rejected by the registry (409). Publish a new event type, or a new topic (`.v2`) and run both during migration |
+| Rename an Avro record or namespace | ❌ | The full name is the subject: it would be a new, unrelated contract |
 
-`ContractSerializationTests` in the contracts library round-trips every event through JSON.
+`AvroRoundTripTests` (shop-event-avro) round-trips every event through serializer → registry → deserializer and
+checks that the `.avsc` files are exactly the schemas the generated classes write. `ContractSerializationTests`
+still round-trips every record through JSON, because the outbox (`event_publication`) stores events as JSON.
