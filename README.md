@@ -48,9 +48,10 @@ Requirements: Docker (with Compose), JDK 25 and Maven 3.9. Spring Boot builds th
 
 ```bash
 mvn -DskipTests spring-boot:build-image                            # builds shop/{catalog,orders,inventory}-service images
-docker compose -f docker/docker-compose.yml up -d                  # starts everything (kafka-init creates topics + registers schemas first)
+docker compose -f docker/docker-compose.yml up -d                  # starts everything (kafka-init creates topics + registers schemas first, data-import seeds sample data)
 ./scripts/smoke-test.sh                                            # walks through the whole flow: categories, product, stock, orders (needs curl + jq)
 docker compose -f docker/docker-compose.yml logs kafka-init        # topics created, schemas registered
+docker compose -f docker/docker-compose.yml logs data-import       # sample categories, products and stock imported
 docker compose -f docker/docker-compose.yml down -v                # stop and remove data
 ```
 
@@ -84,6 +85,33 @@ JPA entities (`entity` packages), DTOs (`dto` packages) and the integration even
 
 Run a single service from the IDE against the Compose infrastructure:
 `docker compose -f docker/docker-compose.yml up -d kafka-init postgres`, then start `OrdersServiceApplication` (defaults point to `localhost`).
+
+---
+
+## Importing data
+
+Categories, products and stock can be imported from CSV, for the initial load and for later batch updates
+([ADR-0019](docs/adr/0019-csv-data-import.md)). `scripts/import-data.sh <dir>` runs two steps:
+
+1. **Catalog:** `categories*.csv`, then `products*.csv`.
+2. **Stock**, after the catalog: `stock*.csv`, repeated until inventory has received the new products' events.
+
+| File | Columns | Effect |
+|---|---|---|
+| `categories*.csv` | `path`, e.g. `Hardware > Peripherals > Mouse` | creates missing categories |
+| `products*.csv` | `sku,name,price,currency,category` + optional `imageUrl,description,status` | upsert by SKU: registers new products, changes prices, discontinues (`status=DISCONTINUED`) |
+| `stock*.csv` | `sku,onHand` | sets stock on hand to the counted quantity |
+
+```bash
+./scripts/import-data.sh docker/import          # the sample data; needs only curl
+./scripts/import-data.sh ~/price-update         # a batch update: only the files present are imported
+curl -H 'Content-Type: text/csv' --data-binary @products.csv http://localhost:8081/api/imports/products
+```
+
+Imports are idempotent: rows already matching are reported as `unchanged`. Bad rows are reported with their row
+number and do not stop the others. On a new Compose stack, `data-import` seeds the system from `docker/import/` once;
+it skips when the catalog already has products. Renaming or re-categorising existing products is not supported and
+reported as a warning.
 
 ---
 
@@ -171,15 +199,19 @@ shop-microservices/
 │   └── inventory-service/          … + StockAllocation domain service
 ├── docker/
 │   ├── docker-compose.yml          full system; services run the images built by spring-boot:build-image
-│   └── kafka/kafka-init.sh         creates topics + dead-letter topics, registers the Avro schemas
-├── scripts/smoke-test.sh
+│   ├── kafka/kafka-init.sh         creates topics + dead-letter topics, registers the Avro schemas
+│   ├── postgres/init.sql           one schema + login role per service
+│   └── import/                     sample data (categories, products, stock), seeded by data-import
+├── scripts/
+│   ├── smoke-test.sh
+│   └── import-data.sh              CSV import: catalog first, then stock
 └── docs/
 ```
 
 Inside every service (identical shape):
 
 ```
-adapter/in/web/          @PrimaryAdapter   REST controllers, OpenAPI, error handling
+adapter/in/web/          @PrimaryAdapter   REST controllers (incl. CSV import), OpenAPI, error handling
 adapter/in/messaging/    @PrimaryAdapter   @KafkaListener → primary ports, inbox, DLT config
   entity/                                  inbox JPA entity
 port/in/                 @PrimaryPort      use-case interfaces

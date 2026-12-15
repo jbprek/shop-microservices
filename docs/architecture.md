@@ -19,6 +19,9 @@ Rules that hold for every service:
   when the others are down (see §5).
 * **Independent deployability.** Services share only small libraries (shared kernel, event contracts, and the Avro
   wire format `shop-event-avro`), versioned with the repository ([ADR-0008](adr/0008-shared-contracts-library.md)).
+* **Data import through the use cases.** CSV imports (initial load, batch updates) call the same use cases as the
+  REST API, so they publish the same events; stock is imported after the catalog
+  ([ADR-0019](adr/0019-csv-data-import.md)).
 * **Avro contracts in Schema Registry.** Events travel as Avro; their schemas are registered by the `kafka-init`
   container, which also creates every topic and dead-letter topic before the services start
   ([ADR-0017](adr/0017-avro-schema-registry.md)).
@@ -52,7 +55,7 @@ the coupling is through topics, not code, so the reply closes the loop: orders n
 ```mermaid
 flowchart LR
     subgraph in [Primary adapters]
-      web["adapter.in.web<br/>REST + OpenAPI"]
+      web["adapter.in.web<br/>REST + OpenAPI<br/>+ CSV import"]
       msg["adapter.in.messaging<br/>@KafkaListener + inbox"]
     end
     subgraph hex [Hexagon]

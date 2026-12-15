@@ -90,6 +90,15 @@ class ProductController {
 		return products.get(id);
 	}
 
+	@Operation(summary = "Get a product by SKU", description = "The SKU is matched case-insensitively.")
+	@ApiErrorResponses.BadRequest
+	@ApiErrorResponses.NotFound
+	@GetMapping("/by-sku/{sku}")
+	ResponseEntity<ProductView> bySku(@Parameter(description = "Stock keeping unit", example = "MUG-001")
+			@PathVariable String sku) {
+		return ResponseEntity.of(products.findBySku(sku));
+	}
+
 	@Operation(summary = "Change the list price",
 			description = "Affects only orders placed afterwards – existing orders keep their captured price. "
 					+ "Not allowed for discontinued products.")

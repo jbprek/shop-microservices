@@ -31,6 +31,9 @@ public class StockItemEntity {
 	@Setter(AccessLevel.NONE)
 	private UUID productId;
 
+	@Column(length = 32, unique = true)
+	private String sku;
+
 	@Column(nullable = false)
 	private int onHand;
 

@@ -1,0 +1,10 @@
+sku,name,price,currency,category,imageUrl,description,status
+MOUSE-001,Wireless mouse,24.90,EUR,Hardware > Peripherals > Input devices > Mouse,,"2.4 GHz, 3 buttons, AA battery",ACTIVE
+MOUSE-002,Ergonomic vertical mouse,49.00,EUR,Hardware > Peripherals > Input devices > Mouse,,,ACTIVE
+KEYB-001,Mechanical keyboard,89.00,EUR,Hardware > Peripherals > Input devices > Keyboard,,"Brown switches, German layout",ACTIVE
+KEYB-002,Compact keyboard,39.50,EUR,Hardware > Peripherals > Input devices > Keyboard,,,ACTIVE
+MON-001,27-inch monitor,229.00,EUR,Hardware > Displays > Monitors,,"2560x1440, IPS",ACTIVE
+MON-002,24-inch monitor,149.00,EUR,Hardware > Displays > Monitors,,,DISCONTINUED
+MUG-001,Coffee mug,4.50,EUR,Home > Kitchen > Mugs,,"Stoneware, 350 ml, dishwasher safe",ACTIVE
+MUG-002,Travel mug,12.90,EUR,Home > Kitchen > Mugs,,,ACTIVE
+KETTLE-001,Electric kettle,34.00,EUR,Home > Kitchen > Kettles,,"1.7 l, 2200 W",ACTIVE

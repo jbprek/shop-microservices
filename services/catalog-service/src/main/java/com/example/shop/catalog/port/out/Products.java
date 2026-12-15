@@ -24,6 +24,8 @@ public interface Products {
 
 	boolean existsBySku(Sku sku);
 
+	Optional<Product> findBySku(Sku sku);
+
 	/** One page of all products, ordered by name and then id (so that pages are stable). */
 	Page<Product> findAll(PageRequest page);
 

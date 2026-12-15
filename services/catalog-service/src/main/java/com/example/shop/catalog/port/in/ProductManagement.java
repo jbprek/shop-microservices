@@ -1,5 +1,6 @@
 package com.example.shop.catalog.port.in;
 
+import java.util.Optional;
 import java.util.UUID;
 
 import com.example.platform.kernel.Page;
@@ -22,6 +23,9 @@ public interface ProductManagement {
 	ProductView discontinue(UUID productId);
 
 	ProductView get(UUID productId);
+
+	/** The product with this SKU (case-insensitive), if any. */
+	Optional<ProductView> findBySku(String sku);
 
 	/**
 	 * One page of the products in a category or any category below it; an empty query lists all products. Products

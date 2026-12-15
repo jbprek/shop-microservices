@@ -47,7 +47,7 @@ class ConcurrentUpdateIntegrationTests {
 	void concurrentReceiptsAreRetriedAndAllCounted() throws Exception {
 
 		var productId = UUID.randomUUID();
-		inventory.startTracking(productId);
+		inventory.startTracking(productId, "CONC-" + productId.toString().substring(0, 8));
 
 		var start = new CountDownLatch(1);
 

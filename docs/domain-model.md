@@ -111,7 +111,9 @@ Inventory releases the stock because it also receives `OrderCancelled`.
 ## StockItem and StockAllocation (inventory-service)
 
 `StockItem` invariants: `0 ≤ reserved ≤ onHand`; one reservation per order (re-reserving is a no-op); releasing
-unknown reservations is a no-op.
+unknown reservations is a no-op. A stock item keeps the product's SKU from `ProductRegistered`.
+`receive(quantity)` adds goods; `recount(counted)` sets `onHand` to a stock-take count (idempotent, used by the stock
+import) and is rejected below `reserved`.
 
 `StockAllocation.allocate(orderId, lines, now)` – a domain service because the rule spans aggregates:
 

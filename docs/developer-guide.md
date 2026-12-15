@@ -71,6 +71,19 @@ Each service's schema is owned by Flyway: `src/main/resources/db/migration` in t
 4. `event_publication` (Spring Modulith's outbox) is part of each service's schema too. Check its columns when you
    upgrade Spring Modulith.
 
+### Import data or add an import
+
+* Initial load and batch updates: `./scripts/import-data.sh <dir>` (see README, [ADR-0019](adr/0019-csv-data-import.md)).
+  Change the seed data in `docker/import/`; it is applied only to a new stack (`down -v`).
+* A new import (e.g. for another aggregate):
+  1. Row DTO in `port/in/dto` with the values as strings (the use case parses them, so a bad value fails its row,
+     not the file), a method on the service's `…Import` port.
+  2. Implement it in the import service by calling the existing use cases per row; the import service stays
+     non-transactional. Upsert, so a re-run changes nothing; report `applied` / `unchanged` / errors.
+  3. Endpoint in `ImportController` using `CsvTable.read(csv, requiredColumns)`.
+  4. If it depends on another service's data arriving by event, report such rows as pending and add a step to
+     `scripts/import-data.sh` that repeats while rows are pending.
+
 ### Add a new service
 
 1. Copy a service directory, rename package (`com.example.shop.<name>`), artifactId, port, datasource username/password.
@@ -113,7 +126,7 @@ mvn -pl services/orders-service -am -DskipTests spring-boot:build-image      # o
 | Domain unit tests | `*/domain/*Test` | invariants, state machines, allocation – no Spring, milliseconds |
 | Contract tests | `ContractSerializationTests`, `AvroRoundTripTests` | every event round-trips through JSON (outbox) and through Avro + registry (wire); `.avsc` files equal the generated schemas |
 | Architecture | `ArchitectureTests` (each service) | hexagonal, DDD, framework-free domain, Kafka/OpenAPI confinement |
-| Service integration | `*ServiceIntegrationTests` | `@SpringBootTest` + `@EmbeddedKafka` + H2: REST in, events out; other services simulated by publishing their events |
+| Service integration | `*ServiceIntegrationTests`, `*ImportIntegrationTests` | `@SpringBootTest` + `@EmbeddedKafka` + H2: REST in, events out; other services simulated by publishing their events |
 | System | `scripts/smoke-test.sh` | the real thing: buildpack images run with `docker/docker-compose.yml` |
 
 Each service is tested **alone** – the other services are represented only by their events. That is what makes them
@@ -136,3 +149,6 @@ are excluded as a whole. Keep logic out of these packages – it would go untest
 | `No Avro schema for …` | a new event record without a case in `AvroEventMapper` | add the `.avsc` and the mapper case |
 | `IllegalTransactionStateException` from `IdempotentConsumer` | listener method missing `@Transactional` | annotate the `@KafkaHandler` method |
 | Services do not start | they wait for `kafka-init` to finish successfully | `docker compose … ps -a`, `logs kafka-init` |
+| No sample data after `up` | `data-import` skipped (catalog not empty) or failed | `docker compose … logs data-import`; run `./scripts/import-data.sh docker/import` |
+| Stock rows stay `pending` | inventory has not received the products' `ProductRegistered` (inventory down, consumer lag) | consumer group `inventory-service` in kowl; rerun the import |
+| Batch update reverted | an old file imported later wins: imports set absolute values | import only the files with the change |

@@ -39,12 +39,12 @@ class InventoryService implements InventoryManagement {
 	}
 
 	@Override
-	public void startTracking(UUID productId) {
+	public void startTracking(UUID productId, String sku) {
 
 		var id = new StockItemId(productId);
 
 		if (stockItems.findById(id).isEmpty()) {
-			stockItems.save(StockItem.track(id));
+			stockItems.save(StockItem.track(id, Skus.normalize(sku)));
 			log.debug("Started tracking stock for product {}", productId);
 		}
 	}
@@ -91,6 +91,25 @@ class InventoryService implements InventoryManagement {
 				stockItems.save(item);
 			});
 		}
+	}
+
+	@Override
+	public StockView recount(String sku, int onHand) {
+
+		var normalized = Skus.normalize(sku);
+		var item = stockItems.findBySku(normalized).orElseThrow(() -> new StockItemNotFoundException(normalized));
+
+		if (item.recount(onHand)) {
+			stockItems.save(item);
+		}
+
+		return views.toView(item);
+	}
+
+	@Override
+	@Transactional(readOnly = true)
+	public Optional<StockView> findBySku(String sku) {
+		return stockItems.findBySku(Skus.normalize(sku)).map(views::toView);
 	}
 
 	@Override

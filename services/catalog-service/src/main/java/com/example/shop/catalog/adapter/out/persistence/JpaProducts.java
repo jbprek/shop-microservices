@@ -60,6 +60,11 @@ class JpaProducts implements Products {
 	}
 
 	@Override
+	public Optional<Product> findBySku(Sku sku) {
+		return repository.findBySku(sku.value()).map(mapper::toDomain);
+	}
+
+	@Override
 	public Page<Product> findAll(PageRequest page) {
 		return toPage(repository.findAll(pageable(page)), page);
 	}

@@ -1,6 +1,7 @@
 package com.example.shop.catalog.application;
 
 import java.time.Clock;
+import java.util.Optional;
 import java.util.UUID;
 
 import org.springframework.context.ApplicationEventPublisher;
@@ -91,6 +92,12 @@ class ProductCatalogService implements ProductManagement {
 	@Transactional(readOnly = true)
 	public ProductView get(UUID productId) {
 		return toView(load(productId));
+	}
+
+	@Override
+	@Transactional(readOnly = true)
+	public Optional<ProductView> findBySku(String sku) {
+		return products.findBySku(new Sku(sku)).map(this::toView);
 	}
 
 	/**

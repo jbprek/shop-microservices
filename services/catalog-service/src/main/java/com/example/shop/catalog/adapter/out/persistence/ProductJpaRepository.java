@@ -1,6 +1,7 @@
 package com.example.shop.catalog.adapter.out.persistence;
 
 import java.util.Collection;
+import java.util.Optional;
 import java.util.UUID;
 
 import org.springframework.data.domain.Page;
@@ -12,6 +13,8 @@ import com.example.shop.catalog.adapter.out.persistence.entity.ProductEntity;
 interface ProductJpaRepository extends JpaRepository<ProductEntity, UUID> {
 
 	boolean existsBySku(String sku);
+
+	Optional<ProductEntity> findBySku(String sku);
 
 	boolean existsByCategoryId(UUID categoryId);
 

@@ -15,5 +15,7 @@ public interface StockItems {
 
 	Optional<StockItem> findById(StockItemId id);
 
+	Optional<StockItem> findBySku(String sku);
+
 	List<StockItem> findAll();
 }

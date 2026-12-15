@@ -33,7 +33,7 @@ class CatalogEventsListener {
 	public void on(ProductRegistered event) {
 
 		if (inbox.firstDelivery(event)) {
-			inventory.startTracking(event.productId());
+			inventory.startTracking(event.productId(), event.sku());
 		}
 	}
 

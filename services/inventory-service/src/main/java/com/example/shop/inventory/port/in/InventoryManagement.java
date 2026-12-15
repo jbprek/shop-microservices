@@ -13,9 +13,19 @@ import com.example.shop.inventory.port.in.dto.StockView;
 public interface InventoryManagement {
 
 	/** Idempotent: tracking an already tracked product does nothing. */
-	void startTracking(UUID productId);
+	void startTracking(UUID productId, String sku);
 
 	StockView receive(UUID productId, int quantity);
+
+	/**
+	 * Sets stock on hand of the product with this SKU (case-insensitive) to a counted quantity. Idempotent.
+	 *
+	 * @throws com.example.shop.inventory.domain.StockItemNotFoundException if no product with this SKU is tracked (yet)
+	 */
+	StockView recount(String sku, int onHand);
+
+	/** The stock of the product with this SKU (case-insensitive), if tracked. */
+	Optional<StockView> findBySku(String sku);
 
 	/** Idempotent per order. */
 	void reserve(UUID orderId, List<StockRequest> requests);

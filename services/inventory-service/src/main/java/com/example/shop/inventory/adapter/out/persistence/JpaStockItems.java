@@ -40,6 +40,11 @@ class JpaStockItems implements StockItems {
 	}
 
 	@Override
+	public Optional<StockItem> findBySku(String sku) {
+		return repository.findBySku(sku).map(mapper::toDomain);
+	}
+
+	@Override
 	public List<StockItem> findAll() {
 		return repository.findAll().stream().map(mapper::toDomain).toList();
 	}

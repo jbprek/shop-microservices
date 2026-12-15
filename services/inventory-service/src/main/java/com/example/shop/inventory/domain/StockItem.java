@@ -11,6 +11,8 @@ import lombok.Getter;
 import org.jmolecules.ddd.annotation.AggregateRoot;
 import org.jmolecules.ddd.annotation.Identity;
 
+import com.example.platform.kernel.DomainException;
+
 /**
  * Aggregate root holding the stock of one product.
  * <p>
@@ -19,6 +21,7 @@ import org.jmolecules.ddd.annotation.Identity;
  * <li>{@code onHand >= 0} and the sum of all reservations never exceeds {@code onHand}.</li>
  * <li>An order holds at most one reservation per product; reserving again for the same order is a no-op.</li>
  * <li>Releasing an unknown reservation is a no-op.</li>
+ * <li>A stock count ({@link #recount}) can never drop below what is reserved.</li>
  * </ul>
  * Whether an order's reservation succeeds as a whole is decided by the {@link StockAllocation} domain service,
  * because it spans several stock items.
@@ -29,6 +32,8 @@ public class StockItem {
 
 	@Identity
 	private final StockItemId id;
+	/** The product's SKU, as registered in the catalog; {@code null} for items tracked before SKUs were kept. */
+	private final String sku;
 	private int onHand;
 	private final Map<UUID, Integer> reservations;
 
@@ -36,9 +41,10 @@ public class StockItem {
 	 * Reconstitutes a stock item from its persisted state, checking its invariants. Records no events: use the
 	 * intention-revealing factory to create a new stock item.
 	 */
-	public StockItem(StockItemId id, int onHand, Map<UUID, Integer> reservations) {
+	public StockItem(StockItemId id, String sku, int onHand, Map<UUID, Integer> reservations) {
 
 		this.id = Objects.requireNonNull(id, "Id must not be null");
+		this.sku = sku;
 		this.onHand = onHand;
 		this.reservations = new LinkedHashMap<>(reservations);
 
@@ -51,8 +57,13 @@ public class StockItem {
 		}
 	}
 
+	public static StockItem track(StockItemId id, String sku) {
+		return new StockItem(id, sku, 0, Map.of());
+	}
+
+	/** A product inventory has not heard of: no stock, no SKU. */
 	public static StockItem track(StockItemId id) {
-		return new StockItem(id, 0, Map.of());
+		return track(id, null);
 	}
 
 	public void receive(int quantity) {
@@ -62,6 +73,30 @@ public class StockItem {
 		}
 
 		onHand += quantity;
+	}
+
+	/**
+	 * Sets stock on hand to a counted quantity (stock take, bulk import). Unlike {@link #receive} this is absolute, so
+	 * applying the same count twice changes nothing.
+	 *
+	 * @return whether stock on hand changed
+	 * @throws DomainException if the count is below the quantity reserved for open orders
+	 */
+	public boolean recount(int counted) {
+
+		if (counted < 0) {
+			throw new IllegalArgumentException("Counted stock must not be negative but was " + counted);
+		}
+
+		if (counted < reserved()) {
+			throw new DomainException("Counted stock %d of %s is below the %d units reserved for open orders"
+					.formatted(counted, sku == null ? id : sku, reserved()));
+		}
+
+		var changed = counted != onHand;
+		onHand = counted;
+
+		return changed;
 	}
 
 	public boolean canReserve(UUID orderId, int quantity) {

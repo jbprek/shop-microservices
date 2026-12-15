@@ -1,11 +1,13 @@
 # Full system: Confluent Kafka (KRaft) + Schema Registry, kafka-init (topics + Avro schemas), one Postgres with a
-# schema and a role per service, the three services, and kowl (Redpanda Console) for administration.
+# schema and a role per service, the three services, data-import (sample data from ./import), and kowl (Redpanda
+# Console) for administration.
 # The service images are built by Spring Boot (buildpacks), not by Compose. From the repository root:
 #
 #   mvn -DskipTests spring-boot:build-image                              # build shop/<service>:latest images
 #   docker compose -f docker/docker-compose.yml up -d                    # start
 #   ./scripts/smoke-test.sh                                              # walk through the whole flow
 #   docker compose -f docker/docker-compose.yml logs kafka-init          # topics created, schemas registered
+#   docker compose -f docker/docker-compose.yml logs data-import         # sample data from docker/import imported
 #   docker compose -f docker/docker-compose.yml down -v                  # stop and delete data
 #
 # Host ports: Kafka localhost:29092, Schema Registry http://localhost:8085, kowl http://localhost:8090,
@@ -134,6 +136,25 @@ services:
     depends_on:
       kafka-init: { condition: service_completed_successfully }
       postgres: { condition: service_healthy }
+
+  # One-shot: seeds a new system from ./import/*.csv once the services are up (docs/adr/0019). Catalog first
+  # (categories, then products), then stock as a separate step, repeated until inventory has received the products'
+  # events. It runs again on every `up` but skips if the catalog already has products, so it never reverts later
+  # changes. Batch updates: ../scripts/import-data.sh <dir> from the host.
+  data-import:
+    image: curlimages/curl:8.17.0
+    volumes:
+      - ../scripts/import-data.sh:/import-data.sh:ro
+      - ./import:/import:ro
+    environment:
+      CATALOG_URL: http://catalog-service:8081
+      INVENTORY_URL: http://inventory-service:8083
+      IMPORT_ONLY_IF_EMPTY: "true"
+    entrypoint: ["sh", "/import-data.sh", "/import"]
+    depends_on:
+      catalog-service: { condition: service_started }
+      inventory-service: { condition: service_started }
+    restart: "no"
 
   # kowl (Redpanda Console): browse topics, decode Avro messages, inspect schemas and consumer groups
   kowl:

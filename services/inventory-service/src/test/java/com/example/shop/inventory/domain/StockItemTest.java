@@ -1,10 +1,13 @@
 package com.example.shop.inventory.domain;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.util.UUID;
 
 import org.junit.jupiter.api.Test;
+
+import com.example.platform.kernel.DomainException;
 
 class StockItemTest {
 
@@ -52,5 +55,27 @@ class StockItemTest {
 		item.release(order);
 
 		assertThat(item.available()).isEqualTo(5);
+	}
+
+	@Test
+	void recountSetsAbsoluteStockAndIsIdempotent() {
+
+		item.receive(3);
+
+		assertThat(item.recount(10)).isTrue();
+		assertThat(item.getOnHand()).isEqualTo(10);
+		assertThat(item.recount(10)).isFalse();
+	}
+
+	@Test
+	void recountNeverDropsBelowReservedStock() {
+
+		item.receive(10);
+		item.reserve(UUID.randomUUID(), 4);
+
+		assertThatThrownBy(() -> item.recount(3)).isInstanceOf(DomainException.class).hasMessageContaining("reserved");
+		assertThatThrownBy(() -> item.recount(-1)).isInstanceOf(IllegalArgumentException.class);
+		assertThat(item.recount(4)).isTrue();
+		assertThat(item.available()).isZero();
 	}
 }

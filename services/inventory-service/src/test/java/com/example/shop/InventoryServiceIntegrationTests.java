@@ -111,7 +111,7 @@ class InventoryServiceIntegrationTests {
 		var productId = UUID.randomUUID();
 
 		publish(Topics.CATALOG_PRODUCTS,
-				ProductRegistered.of(productId, "SKU-1", "Product", new BigDecimal("1.00"), "EUR", Instant.now()));
+				ProductRegistered.of(productId, "SKU-" + productId.toString().substring(0, 8), "Product", new BigDecimal("1.00"), "EUR", Instant.now()));
 
 		await().atMost(TIMEOUT).untilAsserted(() -> assertThat(mvc.get().uri("/api/inventory/{id}", productId))
 				.hasStatusOk());
