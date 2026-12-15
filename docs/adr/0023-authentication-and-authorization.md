@@ -21,6 +21,14 @@ kinds of callers:
   * the client `shop-cli`: password grant, for development scripts only;
   * the client `shop-import`: client credentials; its service account is a superuser, used by `import-data.sh`;
   * dev users, whose password is their user name.
+* **Customers sign up themselves; staff are created by an admin.**
+  * Keycloak's login page offers registration. Every new account gets the `user` role through the realm's default
+    role `default-roles-shop`, so a customer can order right after signing up. Users manage their own profile and
+    password in Keycloak's Account Console.
+  * Clerks, managers and superusers are created in the admin console. The default role gives them `user` too; an
+    admin removes it unless they should also be customers. The dev users imported from the realm file keep exactly
+    the roles listed there.
+  * Brute-force protection is on, since the sign-up page is open to anyone.
 
   The applications only know the standard settings `OAUTH2_ISSUER_URI` and `OAUTH2_JWK_SET_URI`, so another OIDC
   provider that puts the roles in the same claim can replace Keycloak.
@@ -78,6 +86,8 @@ kinds of callers:
     behind tokens; they are meant for the internal network only.
   * Keycloak runs in development mode, with its own in-container database and without TLS. A deployed Keycloak, or
     another provider, needs its own database, TLS and real users.
+  * Registration sends no email: there is no email verification and no "forgot password" (no mail server). Before
+    going live, configure SMTP and turn both on, set a password policy, and consider a captcha or terms page.
   * Audience (`aud`) checks: any client of the realm can call the APIs.
   * Rate limiting is still per client IP, not per user.
 

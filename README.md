@@ -121,6 +121,15 @@ TOKEN=$(curl -s -d grant_type=password -d client_id=shop-cli -d username=alice -
 curl -H "Authorization: Bearer $TOKEN" http://localhost:8080/api/orders          # alice's orders
 ```
 
+**New customers sign up themselves** on Keycloak's login page and get the `user` role straight away. Without a
+web app yet, open the
+[registration page](http://localhost:8180/realms/shop/protocol/openid-connect/registrations?client_id=shop-web&response_type=code&scope=openid&redirect_uri=http://localhost:3000/&code_challenge=E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM&code_challenge_method=S256)
+directly. It ends on `localhost:3000`, where nothing answers yet; the account exists anyway, so get a token with
+its username and password as above. Users change their own profile and password at
+http://localhost:8180/realms/shop/account. Staff accounts are created in the admin console (Users → Add user, then
+Role mapping); remove `user` from them unless they are also customers. There is no email yet, so no verification and
+no "forgot password".
+
 The order's customer is the token's subject (alice's Keycloak user id), so `POST /api/orders` takes only the
 `items`. In Swagger UI, paste the token under **Authorize**. Missing or invalid tokens get `401`, and a role that is
 too low gets `403`. Another customer's order answers `404`.

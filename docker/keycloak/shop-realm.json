@@ -4,7 +4,11 @@
   "displayName": "Shop (development)",
   "accessTokenLifespan": 900,
   "sslRequired": "none",
-  "registrationAllowed": false,
+  "registrationAllowed": true,
+  "verifyEmail": false,
+  "resetPasswordAllowed": false,
+  "loginWithEmailAllowed": true,
+  "bruteForceProtected": true,
   "roles": {
     "realm": [
       {
@@ -22,6 +26,26 @@
       {
         "name": "superuser",
         "description": "Everything, including CSV imports"
+      },
+      {
+        "name": "offline_access",
+        "description": "Keycloak: offline tokens"
+      },
+      {
+        "name": "uma_authorization",
+        "description": "Keycloak: user-managed access"
+      },
+      {
+        "name": "default-roles-shop",
+        "description": "Roles of every new account, e.g. a customer who signed up: user",
+        "composite": true,
+        "composites": {
+          "realm": [
+            "offline_access",
+            "uma_authorization",
+            "user"
+          ]
+        }
       }
     ]
   },
@@ -166,5 +190,8 @@
         "superuser"
       ]
     }
-  ]
+  ],
+  "defaultRole": {
+    "name": "default-roles-shop"
+  }
 }
