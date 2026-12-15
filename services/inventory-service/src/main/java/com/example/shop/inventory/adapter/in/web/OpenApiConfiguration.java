@@ -2,6 +2,9 @@ package com.example.shop.inventory.adapter.in.web;
 
 import io.swagger.v3.oas.models.OpenAPI;
 import io.swagger.v3.oas.models.info.Info;
+import io.swagger.v3.oas.models.servers.Server;
+
+import java.util.List;
 
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -12,7 +15,10 @@ class OpenApiConfiguration {
 	@Bean
 	OpenAPI inventoryOpenApi() {
 
-		return new OpenAPI().info(new Info()
+		return new OpenAPI()
+				// Relative: "Try it out" calls whichever host served the docs – the service itself or the API gateway
+				.servers(List.of(new Server().url("/")))
+				.info(new Info()
 				.title("Inventory Service API")
 				.version("v1")
 				.description("""

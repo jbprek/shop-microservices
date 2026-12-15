@@ -2,18 +2,22 @@
 # End-to-end walk-through against the running system. From the repository root:
 #   mvn -DskipTests spring-boot:build-image && docker compose -f docker/docker-compose.yml up -d
 # Requires curl and jq.
+#
+# Goes through the API gateway. To call the services directly instead:
+#   CATALOG=http://localhost:8081 ORDERS=http://localhost:8082 INVENTORY=http://localhost:8083 ./scripts/smoke-test.sh
 set -euo pipefail
 
-CATALOG=${CATALOG:-http://localhost:8081}
-ORDERS=${ORDERS:-http://localhost:8082}
-INVENTORY=${INVENTORY:-http://localhost:8083}
+GATEWAY=${GATEWAY:-http://localhost:8080}
+CATALOG=${CATALOG:-$GATEWAY}
+ORDERS=${ORDERS:-$GATEWAY}
+INVENTORY=${INVENTORY:-$GATEWAY}
 
 step() { printf '\n\033[1m▶ %s\033[0m\n' "$*"; }
 
 # wait_for <description> <command that succeeds when ready>
 wait_for() {
   local what=$1; shift
-  for _ in $(seq 1 60); do
+  for _ in $(seq 1 120); do
     if eval "$@" > /dev/null 2>&1; then return 0; fi
     sleep 1
   done
@@ -21,10 +25,21 @@ wait_for() {
   exit 1
 }
 
-step "Waiting for services"
-for url in "$CATALOG" "$ORDERS" "$INVENTORY"; do
-  wait_for "$url" "curl -sf $url/actuator/health"
-done
+# routable <url>: the request reached a service. Through the gateway, 503 means the service is not (yet) registered
+# in Eureka or not yet in the gateway's copy of the registry.
+routable() {
+  local status
+  status=$(curl -s -o /dev/null -w '%{http_code}' "$1")
+  [[ $status != 000 && $status != 502 && $status != 503 ]]
+}
+
+step "Waiting for services (via the gateway: until each is registered in Eureka)"
+wait_for "catalog" "routable $CATALOG/api/products?size=1"
+wait_for "orders" "routable $ORDERS/api/orders/00000000-0000-0000-0000-000000000000"
+wait_for "inventory" "routable $INVENTORY/api/inventory"
+echo "X-Request-Id: $(curl -s -D - -o /dev/null "$CATALOG/api/products?size=1" | tr -d '\r' \
+  | sed -n 's/^[Xx]-[Rr]equest-[Ii]d: //p')"
+
 
 RUN=$(date +%s)
 SKU="MUG-$RUN"

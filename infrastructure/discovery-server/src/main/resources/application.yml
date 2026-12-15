@@ -1,0 +1,27 @@
+spring:
+  application:
+    name: discovery-server
+
+server:
+  port: 8761
+
+eureka:
+  instance:
+    hostname: ${EUREKA_HOSTNAME:localhost}
+  client:
+    # A single standalone registry: it neither registers with nor copies from a peer
+    register-with-eureka: false
+    fetch-registry: false
+  server:
+    # Development settings: instances appear and disappear within seconds instead of minutes.
+    # Self-preservation keeps expired instances when many leases lapse at once (network partition); with one
+    # registry on one machine that only hides instances that are really gone.
+    enable-self-preservation: false
+    eviction-interval-timer-in-ms: 5000
+    response-cache-update-interval-ms: 3000
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info

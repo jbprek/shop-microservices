@@ -11,3 +11,8 @@ spring:
       schema.registry.url: mock://shop-inventory
       # No kafka-init.sh in tests: register the schemas on first use
       auto.register.schemas: true
+
+# No discovery server in tests
+eureka:
+  client:
+    enabled: false

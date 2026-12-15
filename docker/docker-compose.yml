@@ -1,6 +1,6 @@
 # Full system: Confluent Kafka (KRaft) + Schema Registry, kafka-init (topics + Avro schemas), one Postgres with a
-# schema and a role per service, the three services, data-import (sample data from ./import), and kowl (Redpanda
-# Console) for administration.
+# schema and a role per service, Eureka (discovery-server), the API gateway with Redis for rate limiting, the three
+# services, data-import (sample data from ./import), and kowl (Redpanda Console) for administration.
 # The service images are built by Spring Boot (buildpacks), not by Compose. From the repository root:
 #
 #   mvn -DskipTests spring-boot:build-image                              # build shop/<service>:latest images
@@ -10,8 +10,9 @@
 #   docker compose -f docker/docker-compose.yml logs data-import         # sample data from docker/import imported
 #   docker compose -f docker/docker-compose.yml down -v                  # stop and delete data
 #
-# Host ports: Kafka localhost:29092, Schema Registry http://localhost:8085, kowl http://localhost:8090,
-# services 8081-8083, Postgres localhost:5433 (database shop).
+# Host ports: API gateway http://localhost:8080 (API + Swagger UI of all services), Eureka http://localhost:8761,
+# Kafka localhost:29092, Schema Registry http://localhost:8085, kowl http://localhost:8090,
+# services directly 8081-8083, Postgres localhost:5433 (database shop).
 #
 # SHOP_IMAGE_TAG selects another image tag, e.g. SHOP_IMAGE_TAG=0.0.1-SNAPSHOT.
 
@@ -22,6 +23,7 @@ x-service-env: &service-env
   SPRING_KAFKA_BOOTSTRAP_SERVERS: kafka:9092
   SCHEMA_REGISTRY_URL: http://schema-registry:8081
   SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/shop
+  EUREKA_URL: http://discovery-server:8761/eureka/
 
 services:
 
@@ -104,6 +106,35 @@ services:
       timeout: 3s
       retries: 10
 
+  # Eureka registry (ADR-0020). The services register here; the gateway resolves lb://<service> against it.
+  # Dashboard: http://localhost:8761
+  discovery-server:
+    image: shop/discovery-server:${SHOP_IMAGE_TAG:-latest}
+    ports: ["8761:8761"]
+    environment:
+      EUREKA_HOSTNAME: discovery-server
+
+  # Token buckets of the gateway's rate limiter
+  redis:
+    image: redis:8-alpine
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  # Single entry point: http://localhost:8080/api/... and the Swagger UI of all services at /swagger-ui.html
+  api-gateway:
+    image: shop/api-gateway:${SHOP_IMAGE_TAG:-latest}
+    ports: ["8080:8080"]
+    environment:
+      EUREKA_URL: http://discovery-server:8761/eureka/
+      REDIS_HOST: redis
+      GATEWAY_CORS_ALLOWED_ORIGINS: http://localhost:3000
+    depends_on:
+      discovery-server: { condition: service_started }
+      redis: { condition: service_healthy }
+
   catalog-service:
     image: shop/catalog-service:${SHOP_IMAGE_TAG:-latest}
     ports: ["8081:8081"]
@@ -114,6 +145,7 @@ services:
     depends_on:
       kafka-init: { condition: service_completed_successfully }
       postgres: { condition: service_healthy }
+      discovery-server: { condition: service_started }
 
   orders-service:
     image: shop/orders-service:${SHOP_IMAGE_TAG:-latest}
@@ -125,6 +157,7 @@ services:
     depends_on:
       kafka-init: { condition: service_completed_successfully }
       postgres: { condition: service_healthy }
+      discovery-server: { condition: service_started }
 
   inventory-service:
     image: shop/inventory-service:${SHOP_IMAGE_TAG:-latest}
@@ -136,6 +169,7 @@ services:
     depends_on:
       kafka-init: { condition: service_completed_successfully }
       postgres: { condition: service_healthy }
+      discovery-server: { condition: service_started }
 
   # One-shot: seeds a new system from ./import/*.csv once the services are up (docs/adr/0019). Catalog first
   # (categories, then products), then stock as a separate step, repeated until inventory has received the products'
