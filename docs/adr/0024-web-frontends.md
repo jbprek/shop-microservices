@@ -1,6 +1,6 @@
 # ADR-0024: Web frontends per role
 
-**Status:** Accepted.
+**Status:** Accepted. React versions of the same apps: [ADR-0025](0025-react-frontends.md).
 
 ## Context
 

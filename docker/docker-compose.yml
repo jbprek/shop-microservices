@@ -7,12 +7,14 @@
 #
 #   mvn -DskipTests spring-boot:build-image                              # build shop/<service>:latest images
 #   docker compose -f docker/docker-compose.yml up -d                    # start (builds the web apps the first time)
+#   docker compose -f docker/docker-compose.yml --profile react up -d    # also the React versions of the web apps
 #   ./scripts/smoke-test.sh                                              # walk through the whole flow
 #   docker compose -f docker/docker-compose.yml logs kafka-init          # topics created, schemas registered
 #   docker compose -f docker/docker-compose.yml logs data-import         # sample data from docker/import imported
 #   docker compose -f docker/docker-compose.yml down -v                  # stop and delete data
 #
-# Host ports: web apps http://localhost:3000 (customers), :3001 (clerks), :3002 (managers),
+# Host ports: web apps http://localhost:3000 (customers), :3001 (clerks), :3002 (managers); their React versions
+# :3010, :3011, :3012 with --profile react,
 # API gateway http://localhost:8080 (API + Swagger UI of all services), Eureka http://localhost:8761,
 # Kafka localhost:29092, Schema Registry http://localhost:8085, kowl http://localhost:8090,
 # services directly 8081-8083, Postgres localhost:5433 (database shop),
@@ -120,7 +122,7 @@ services:
       retries: 10
 
   # Logins and tokens (docs/adr/0023): realm "shop" with the roles user, clerk, manager, superuser, the clients
-  # shop-web, shop-clerk, shop-manager (the web apps), shop-cli (dev scripts) and shop-import (data-import), and dev users, all imported from
+  # shop-web, shop-clerk, shop-manager (the web apps; *-react for their React versions), shop-cli (dev scripts) and shop-import (data-import), and dev users, all imported from
   # keycloak/shop-realm.json on first start. Customers can sign up themselves (they get the role user); no email.
   # Development mode: its own in-container database, no TLS. The realm file is imported only into a new container,
   # so after changing it: docker compose -f docker/docker-compose.yml up -d --force-recreate keycloak
@@ -172,7 +174,7 @@ services:
       SPRING_PROFILES_ACTIVE: ${SHOP_PROFILE:-dev}
       EUREKA_URL: http://discovery-server:8761/eureka/
       REDIS_HOST: redis
-      GATEWAY_CORS_ALLOWED_ORIGINS: http://localhost:3000,http://localhost:3001,http://localhost:3002
+      GATEWAY_CORS_ALLOWED_ORIGINS: http://localhost:3000,http://localhost:3001,http://localhost:3002,http://localhost:3010,http://localhost:3011,http://localhost:3012
       <<: *oauth2-env
     depends_on:
       discovery-server: { condition: service_started }
@@ -264,6 +266,35 @@ services:
     environment:
       <<: *web-env
       OIDC_CLIENT_ID: shop-manager
+
+  # The React versions of the web apps (docs/adr/0025): same screens, own ports and Keycloak clients. Only started
+  # with the profile: docker compose -f docker/docker-compose.yml --profile react up -d
+  shop-web-react:
+    image: shop/shop-web-react:${SHOP_IMAGE_TAG:-latest}
+    build: ../frontend-react/shop-web
+    profiles: [react]
+    ports: ["3010:8080"]
+    environment:
+      <<: *web-env
+      OIDC_CLIENT_ID: shop-web-react
+
+  shop-clerk-react:
+    image: shop/shop-clerk-react:${SHOP_IMAGE_TAG:-latest}
+    build: ../frontend-react/shop-clerk
+    profiles: [react]
+    ports: ["3011:8080"]
+    environment:
+      <<: *web-env
+      OIDC_CLIENT_ID: shop-clerk-react
+
+  shop-manager-react:
+    image: shop/shop-manager-react:${SHOP_IMAGE_TAG:-latest}
+    build: ../frontend-react/shop-manager
+    profiles: [react]
+    ports: ["3012:8080"]
+    environment:
+      <<: *web-env
+      OIDC_CLIENT_ID: shop-manager-react
 
   # kowl (Redpanda Console): browse topics, decode Avro messages, inspect schemas and consumer groups
   kowl:

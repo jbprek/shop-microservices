@@ -108,6 +108,63 @@
       }
     },
     {
+      "clientId": "shop-web-react",
+      "name": "Shop (React)",
+      "description": "Customer web app, React version (frontend-react/shop-web): authorization code + PKCE",
+      "enabled": true,
+      "publicClient": true,
+      "standardFlowEnabled": true,
+      "directAccessGrantsEnabled": false,
+      "redirectUris": [
+        "http://localhost:3010/*"
+      ],
+      "webOrigins": [
+        "http://localhost:3010"
+      ],
+      "attributes": {
+        "pkce.code.challenge.method": "S256",
+        "post.logout.redirect.uris": "http://localhost:3010/*"
+      }
+    },
+    {
+      "clientId": "shop-clerk-react",
+      "name": "Shop clerk (React)",
+      "description": "Clerk web app, React version (frontend-react/shop-clerk): authorization code + PKCE",
+      "enabled": true,
+      "publicClient": true,
+      "standardFlowEnabled": true,
+      "directAccessGrantsEnabled": false,
+      "redirectUris": [
+        "http://localhost:3011/*"
+      ],
+      "webOrigins": [
+        "http://localhost:3011"
+      ],
+      "attributes": {
+        "pkce.code.challenge.method": "S256",
+        "post.logout.redirect.uris": "http://localhost:3011/*"
+      }
+    },
+    {
+      "clientId": "shop-manager-react",
+      "name": "Shop manager (React)",
+      "description": "Manager web app, React version (frontend-react/shop-manager): authorization code + PKCE",
+      "enabled": true,
+      "publicClient": true,
+      "standardFlowEnabled": true,
+      "directAccessGrantsEnabled": false,
+      "redirectUris": [
+        "http://localhost:3012/*"
+      ],
+      "webOrigins": [
+        "http://localhost:3012"
+      ],
+      "attributes": {
+        "pkce.code.challenge.method": "S256",
+        "post.logout.redirect.uris": "http://localhost:3012/*"
+      }
+    },
+    {
       "clientId": "shop-cli",
       "name": "Shop dev scripts",
       "description": "Development only: password grant for scripts/smoke-test.sh and curl",

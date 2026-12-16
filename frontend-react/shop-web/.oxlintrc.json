@@ -1,0 +1,35 @@
+{
+  "$schema": "./node_modules/oxlint/configuration_schema.json",
+  "plugins": [
+    "react",
+    "oxc"
+  ],
+  "rules": {
+    "react/rules-of-hooks": "error",
+    "react/only-export-components": [
+      "warn",
+      {
+        "allowConstantExport": true
+      }
+    ],
+    "no-undef": "error"
+  },
+  "overrides": [
+    {
+      "files": [
+        "src/core/**",
+        "src/router.jsx",
+        "src/test/**",
+        "src/**/*.test.jsx"
+      ],
+      "rules": {
+        "react/only-export-components": "off"
+      }
+    }
+  ],
+  "env": {
+    "browser": true,
+    "es2024": true,
+    "vitest": true
+  }
+}
