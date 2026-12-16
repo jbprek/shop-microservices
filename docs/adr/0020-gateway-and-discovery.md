@@ -15,7 +15,7 @@ for the way in, from the gateway to the services.
 ## Decision
 
 * **`infrastructure/api-gateway`**: Spring Cloud Gateway **Server WebMVC** on virtual threads (Spring Cloud 2025.1,
-  which supports Boot 4.1), on port 8080. Routes are Java (`GatewayRoutes`), by API path, so clients see one API:
+  which supports Boot 4.1), on port 9090 (8080 until ADR-0026). Routes are Java (`GatewayRoutes`), by API path, so clients see one API:
   * `/api/products/**`, `/api/categories/**`, `/api/imports/{categories,products}` → `lb://catalog-service`
   * `/api/orders/**` → `lb://orders-service`
   * `/api/inventory/**`, `/api/imports/stock` → `lb://inventory-service`

@@ -83,7 +83,7 @@ class GatewayRoutes {
 				.build();
 	}
 
-	private static HandlerFilterFunction<ServerResponse, ServerResponse> unavailableAs503(String service) {
+	static HandlerFilterFunction<ServerResponse, ServerResponse> unavailableAs503(String service) {
 		return (request, next) -> {
 			try {
 				return next.handle(request);

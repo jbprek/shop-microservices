@@ -116,14 +116,16 @@
       "standardFlowEnabled": true,
       "directAccessGrantsEnabled": false,
       "redirectUris": [
-        "http://localhost:3010/*"
+        "http://localhost:3010/*",
+        "http://shop.localhost:9090/*"
       ],
       "webOrigins": [
-        "http://localhost:3010"
+        "http://localhost:3010",
+        "http://shop.localhost:9090"
       ],
       "attributes": {
         "pkce.code.challenge.method": "S256",
-        "post.logout.redirect.uris": "http://localhost:3010/*"
+        "post.logout.redirect.uris": "http://localhost:3010/*##http://shop.localhost:9090/*"
       }
     },
     {
@@ -135,14 +137,16 @@
       "standardFlowEnabled": true,
       "directAccessGrantsEnabled": false,
       "redirectUris": [
-        "http://localhost:3011/*"
+        "http://localhost:3011/*",
+        "http://clerk.localhost:9090/*"
       ],
       "webOrigins": [
-        "http://localhost:3011"
+        "http://localhost:3011",
+        "http://clerk.localhost:9090"
       ],
       "attributes": {
         "pkce.code.challenge.method": "S256",
-        "post.logout.redirect.uris": "http://localhost:3011/*"
+        "post.logout.redirect.uris": "http://localhost:3011/*##http://clerk.localhost:9090/*"
       }
     },
     {
@@ -154,14 +158,16 @@
       "standardFlowEnabled": true,
       "directAccessGrantsEnabled": false,
       "redirectUris": [
-        "http://localhost:3012/*"
+        "http://localhost:3012/*",
+        "http://manager.localhost:9090/*"
       ],
       "webOrigins": [
-        "http://localhost:3012"
+        "http://localhost:3012",
+        "http://manager.localhost:9090"
       ],
       "attributes": {
         "pkce.code.challenge.method": "S256",
-        "post.logout.redirect.uris": "http://localhost:3012/*"
+        "post.logout.redirect.uris": "http://localhost:3012/*##http://manager.localhost:9090/*"
       }
     },
     {

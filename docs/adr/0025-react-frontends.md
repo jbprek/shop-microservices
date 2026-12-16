@@ -1,6 +1,6 @@
 # ADR-0025: React versions of the web frontends
 
-**Status:** Accepted. Runs alongside ADR-0024.
+**Status:** Accepted. Runs alongside ADR-0024. Served through the gateway by host name: [ADR-0026](0026-web-apps-through-the-gateway.md).
 
 ## Context
 

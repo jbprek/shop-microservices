@@ -27,8 +27,12 @@ npm ci
 npm run dev                 # Vite on the app's port (3010, 3011, 3012)
 ```
 
-`public/config.json` points at the gateway (http://localhost:8080) and Keycloak (http://localhost:8180). The
+`public/config.json` points at the gateway (http://localhost:9090) and Keycloak (http://localhost:8180). The
 Keycloak clients only accept their app's own port, so Vite is pinned to it (`strictPort`).
+
+The gateway also serves the apps by host name ([ADR-0026](../docs/adr/0026-web-apps-through-the-gateway.md)): in
+Compose http://shop.localhost:9090, http://clerk.localhost:9090 and http://manager.localhost:9090. A gateway started
+from the IDE (dev profile) sends those hosts to the dev servers above, so `npm run dev` is reachable there too.
 
 ## Testing and building
 
@@ -70,7 +74,7 @@ docker/                   nginx.conf, and the start script that writes config.js
 
 | Variable | Default | Meaning |
 |---|---|---|
-| `API_URL` | http://localhost:8080 | the gateway, as the browser reaches it |
+| `API_URL` | http://localhost:9090 | the gateway, as the browser reaches it |
 | `OIDC_ISSUER` | http://localhost:8180/realms/shop | the OpenID provider, as the browser reaches it |
 | `OIDC_CLIENT_ID` | `<app>-react` | its Keycloak client |
 

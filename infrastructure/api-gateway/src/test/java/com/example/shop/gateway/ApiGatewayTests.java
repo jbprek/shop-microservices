@@ -200,6 +200,13 @@ class ApiGatewayTests {
 		assertThat(allowed.statusCode()).isEqualTo(200);
 		assertThat(allowed.headers().firstValue("Access-Control-Allow-Origin")).hasValue("http://localhost:3000");
 
+		// A React app served through the gateway by host name (docs/adr/0026)
+		var throughGateway = send(anonymous("/api/orders").header("Origin", "http://clerk.localhost:9090")
+				.header("Access-Control-Request-Method", "POST").method("OPTIONS", HttpRequest.BodyPublishers.noBody()));
+
+		assertThat(throughGateway.headers().firstValue("Access-Control-Allow-Origin"))
+				.hasValue("http://clerk.localhost:9090");
+
 		var other = send(anonymous("/api/orders").header("Origin", "https://evil.example")
 				.header("Access-Control-Request-Method", "POST").method("OPTIONS", HttpRequest.BodyPublishers.noBody()));
 

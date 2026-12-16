@@ -14,8 +14,9 @@
 #   docker compose -f docker/docker-compose.yml down -v                  # stop and delete data
 #
 # Host ports: web apps http://localhost:3000 (customers), :3001 (clerks), :3002 (managers); their React versions
-# :3010, :3011, :3012 with --profile react,
-# API gateway http://localhost:8080 (API + Swagger UI of all services), Eureka http://localhost:8761,
+# :3010, :3011, :3012 with --profile react, and through the gateway (docs/adr/0026) at http://shop.localhost:9090,
+# http://clerk.localhost:9090, http://manager.localhost:9090,
+# API gateway http://localhost:9090 (API + Swagger UI of all services), Eureka http://localhost:8761,
 # Kafka localhost:29092, Schema Registry http://localhost:8085, kowl http://localhost:8090,
 # services directly 8081-8083, Postgres localhost:5433 (database shop),
 # Keycloak http://localhost:8180 (admin console: admin/admin; dev users alice, bob, clara, mike, sam - see README).
@@ -166,15 +167,23 @@ services:
       timeout: 3s
       retries: 10
 
-  # Single entry point: http://localhost:8080/api/... and the Swagger UI of all services at /swagger-ui.html
+  # Single entry point: http://localhost:9090/api/... and the Swagger UI of all services at /swagger-ui.html
   api-gateway:
     image: shop/api-gateway:${SHOP_IMAGE_TAG:-latest}
-    ports: ["8080:8080"]
+    ports: ["9090:9090"]
     environment:
       SPRING_PROFILES_ACTIVE: ${SHOP_PROFILE:-dev}
       EUREKA_URL: http://discovery-server:8761/eureka/
       REDIS_HOST: redis
-      GATEWAY_CORS_ALLOWED_ORIGINS: http://localhost:3000,http://localhost:3001,http://localhost:3002,http://localhost:3010,http://localhost:3011,http://localhost:3012
+      GATEWAY_CORS_ALLOWED_ORIGINS: >-
+        http://localhost:3000,http://localhost:3001,http://localhost:3002,
+        http://localhost:3010,http://localhost:3011,http://localhost:3012,
+        http://shop.localhost:9090,http://clerk.localhost:9090,http://manager.localhost:9090
+      # The React apps by host name (docs/adr/0026); their containers run with --profile react, else these hosts get 503
+      GATEWAY_FRONTENDS: >-
+        shop.localhost=http://shop-web-react:8080,
+        clerk.localhost=http://shop-clerk-react:8080,
+        manager.localhost=http://shop-manager-react:8080
       <<: *oauth2-env
     depends_on:
       discovery-server: { condition: service_started }
@@ -247,7 +256,7 @@ services:
     build: ../frontend/shop-web
     ports: ["3000:8080"]
     environment: &web-env
-      API_URL: http://localhost:8080
+      API_URL: http://localhost:9090
       OIDC_ISSUER: http://localhost:8180/realms/shop
       OIDC_CLIENT_ID: shop-web
 

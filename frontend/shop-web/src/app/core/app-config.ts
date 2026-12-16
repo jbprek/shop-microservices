@@ -5,7 +5,7 @@ import { InjectionToken } from '@angular/core';
  * writes the file from its environment variables; `public/config.json` holds the local development values.
  */
 export interface AppConfig {
-  /** Base URL of the API gateway, e.g. `http://localhost:8080`. */
+  /** Base URL of the API gateway, e.g. `http://localhost:9090`. */
   apiUrl: string;
   /** OpenID Connect issuer, e.g. `http://localhost:8180/realms/shop`. */
   issuer: string;

@@ -68,9 +68,9 @@ docker compose -f docker/docker-compose.yml down -v                # stop and re
 | **Shop** for customers: browse, order, follow orders (sign in as `alice`, or sign up) | http://localhost:3000 |
 | **Clerk app**: products, categories, stock (`clara`) | http://localhost:3001 |
 | **Manager app**: order overview and search, complete / cancel, plus the clerk screens (`mike`) | http://localhost:3002 |
-| The same three apps in React (start with `--profile react`) | http://localhost:3010, :3011, :3012 |
-| **API gateway**: all APIs, e.g. `/api/products` | http://localhost:8080 |
-| Swagger UI of all services (through the gateway) | http://localhost:8080/swagger-ui.html |
+| The same three apps in React (start with `--profile react`), through the gateway ([ADR-0026](docs/adr/0026-web-apps-through-the-gateway.md)) | http://shop.localhost:9090, http://clerk.localhost:9090, http://manager.localhost:9090 (directly: http://localhost:3010, :3011, :3012) |
+| **API gateway**: all APIs, e.g. `/api/products` | http://localhost:9090 |
+| Swagger UI of all services (through the gateway) | http://localhost:9090/swagger-ui.html |
 | Keycloak: realm `shop`, users and roles (admin console: `admin` / `admin`) | http://localhost:8180 |
 | Eureka dashboard: registered instances | http://localhost:8761 |
 | kowl (Redpanda Console): topics, Avro messages, schemas, consumer groups | http://localhost:8090 |
@@ -127,7 +127,7 @@ name:
 ```bash
 TOKEN=$(curl -s -d grant_type=password -d client_id=shop-cli -d username=alice -d password=alice \
   http://localhost:8180/realms/shop/protocol/openid-connect/token | jq -r .access_token)
-curl -H "Authorization: Bearer $TOKEN" http://localhost:8080/api/orders          # alice's orders
+curl -H "Authorization: Bearer $TOKEN" http://localhost:9090/api/orders          # alice's orders
 ```
 
 **New customers sign up themselves** with **Sign up** in the [shop](http://localhost:3000) (Keycloak's registration

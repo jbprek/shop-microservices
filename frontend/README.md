@@ -24,7 +24,7 @@ npm ci
 npm start                   # ng serve on its port (3000, 3001, 3002); same port as the container, so stop that first
 ```
 
-`public/config.json` points at the gateway (http://localhost:8080) and Keycloak (http://localhost:8180). The
+`public/config.json` points at the gateway (http://localhost:9090) and Keycloak (http://localhost:8180). The
 Keycloak clients only accept their app's own port.
 
 ## Testing and building
@@ -57,7 +57,7 @@ docker/                 nginx.conf, and the start script that writes config.json
 
 | Variable | Default | Meaning |
 |---|---|---|
-| `API_URL` | http://localhost:8080 | the gateway, as the browser reaches it |
+| `API_URL` | http://localhost:9090 | the gateway, as the browser reaches it |
 | `OIDC_ISSUER` | http://localhost:8180/realms/shop | the OpenID provider, as the browser reaches it |
 | `OIDC_CLIENT_ID` | the app's name | its Keycloak client |
 

@@ -26,7 +26,7 @@ spring:
       enabled: true
 
 server:
-  port: 8080
+  port: 9090
 
 # Routes are in GatewayRoutes.java
 
@@ -52,6 +52,8 @@ shop:
     redis-timeout: 100ms      # a slow Redis must not slow down every request; the limiter then lets requests through
   cors:
     allowed-origins: ${GATEWAY_CORS_ALLOWED_ORIGINS}   # comma-separated
+  # Web apps served by host name (Frontends, docs/adr/0026): host=url, comma-separated; empty: none
+  frontends: ${GATEWAY_FRONTENDS:}
 
 springdoc:
   swagger-ui:

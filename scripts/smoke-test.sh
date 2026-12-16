@@ -10,7 +10,7 @@
 # (customer) orders, bob (another customer) must not see alice's orders, mike (manager) sees and completes them.
 set -euo pipefail
 
-GATEWAY=${GATEWAY:-http://localhost:8080}
+GATEWAY=${GATEWAY:-http://localhost:9090}
 CATALOG=${CATALOG:-$GATEWAY}
 ORDERS=${ORDERS:-$GATEWAY}
 INVENTORY=${INVENTORY:-$GATEWAY}

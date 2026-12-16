@@ -15,7 +15,7 @@ Rules that hold for every service:
   ([ADR-0018](adr/0018-shared-postgres-schema-per-service.md)). In production each would typically get its own
   instance; only the datasource URL changes.
 * **One owned topic per service.** Only the owner writes it; anybody may read it.
-* **One entry point.** Clients call the API gateway (Spring Cloud Gateway WebMVC, port 8080), which routes by path to the services it finds in
+* **One entry point.** Clients call the API gateway (Spring Cloud Gateway WebMVC, port 9090), which routes by path to the services it finds in
   Eureka and handles rate limiting, CORS and correlation ids. Services stay reachable directly for debugging
   ([ADR-0020](adr/0020-gateway-and-discovery.md)).
 * **No synchronous calls between services.** All collaboration goes through events, so each service stays available
