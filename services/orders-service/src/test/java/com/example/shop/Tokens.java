@@ -32,7 +32,7 @@ final class Tokens {
 	}
 
 	static RequestPostProcessor as(String subject, String realmRole) {
-		return jwt().jwt(token -> token.subject(subject).claim("realm_access", Map.of("roles", List.of(realmRole))))
+		return jwt().jwt(token -> token.subject(subject).claim("preferred_username", subject).claim("realm_access", Map.of("roles", List.of(realmRole))))
 				.authorities(new KeycloakRolesConverter());
 	}
 

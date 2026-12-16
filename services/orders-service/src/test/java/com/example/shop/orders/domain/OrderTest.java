@@ -40,6 +40,16 @@ class OrderTest {
 	}
 
 	@Test
+	void keepsTheCustomersNameForStaffWhenGiven() {
+
+		assertThat(place(item(MUG, 1, "4.50")).getCustomerName()).isEqualTo("alice");
+		assertThat(Order.place(new CustomerId("id-1"), "  bob ", List.of(item(MUG, 1, "4.50")), NOW).getCustomerName())
+				.isEqualTo("bob");
+		assertThat(Order.place(new CustomerId("id-1"), " ", List.of(item(MUG, 1, "4.50")), NOW).getCustomerName())
+				.isNull();
+	}
+
+	@Test
 	void consolidatesLinesForTheSameProduct() {
 
 		var order = place(item(MUG, 2, "4.50"), item(MUG, 3, "4.50"));
@@ -104,12 +114,12 @@ class OrderTest {
 	void rejectsEmptyOrdersAndMixedCurrencies() {
 
 		assertThatExceptionOfType(OrderException.class).isThrownBy(OrderTest::place);
-		assertThatExceptionOfType(OrderException.class).isThrownBy(() -> Order.place(new CustomerId("alice"),
+		assertThatExceptionOfType(OrderException.class).isThrownBy(() -> Order.place(new CustomerId("alice"), "alice",
 				List.of(item(MUG, 1, "4.50"), new PricedItem(TEA, "Tea", new Quantity(1), Money.of("7", "USD"))), NOW));
 	}
 
 	private static Order place(PricedItem... items) {
-		return Order.place(new CustomerId("alice"), List.of(items), NOW);
+		return Order.place(new CustomerId("alice"), "alice", List.of(items), NOW);
 	}
 
 	private static PricedItem item(ProductRef product, int quantity, String price) {

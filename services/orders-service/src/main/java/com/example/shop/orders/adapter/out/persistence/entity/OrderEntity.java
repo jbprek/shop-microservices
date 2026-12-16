@@ -34,6 +34,9 @@ public class OrderEntity {
 	@Column(nullable = false, length = 64)
 	private String customerId;
 
+	@Column(length = 255)
+	private String customerName;
+
 	@Column(nullable = false, length = 20)
 	private String status;
 

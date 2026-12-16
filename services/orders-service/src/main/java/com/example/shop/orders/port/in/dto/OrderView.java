@@ -11,6 +11,7 @@ import java.util.UUID;
 public record OrderView(
 		UUID id,
 		String customerId,
+		String customerName,
 		String status,
 		List<Line> lines,
 		BigDecimal total,

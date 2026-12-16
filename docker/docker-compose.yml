@@ -1,17 +1,19 @@
 # Full system: Confluent Kafka (KRaft) + Schema Registry, kafka-init (topics + Avro schemas), one Postgres with a
 # schema and a role per service, Keycloak (logins and tokens), Eureka (discovery-server), the API gateway with Redis
-# for rate limiting, the three services, data-import (sample data from ./import), and kowl (Redpanda Console) for
-# administration.
-# The service images are built by Spring Boot (buildpacks), not by Compose. From the repository root:
+# for rate limiting, the three services, data-import (sample data from ./import), the three web apps, and kowl
+# (Redpanda Console) for administration.
+# The service images are built by Spring Boot (buildpacks), not by Compose; the web app images are built by Compose
+# from their Dockerfiles. From the repository root:
 #
 #   mvn -DskipTests spring-boot:build-image                              # build shop/<service>:latest images
-#   docker compose -f docker/docker-compose.yml up -d                    # start
+#   docker compose -f docker/docker-compose.yml up -d                    # start (builds the web apps the first time)
 #   ./scripts/smoke-test.sh                                              # walk through the whole flow
 #   docker compose -f docker/docker-compose.yml logs kafka-init          # topics created, schemas registered
 #   docker compose -f docker/docker-compose.yml logs data-import         # sample data from docker/import imported
 #   docker compose -f docker/docker-compose.yml down -v                  # stop and delete data
 #
-# Host ports: API gateway http://localhost:8080 (API + Swagger UI of all services), Eureka http://localhost:8761,
+# Host ports: web apps http://localhost:3000 (customers), :3001 (clerks), :3002 (managers),
+# API gateway http://localhost:8080 (API + Swagger UI of all services), Eureka http://localhost:8761,
 # Kafka localhost:29092, Schema Registry http://localhost:8085, kowl http://localhost:8090,
 # services directly 8081-8083, Postgres localhost:5433 (database shop),
 # Keycloak http://localhost:8180 (admin console: admin/admin; dev users alice, bob, clara, mike, sam - see README).
@@ -118,7 +120,7 @@ services:
       retries: 10
 
   # Logins and tokens (docs/adr/0023): realm "shop" with the roles user, clerk, manager, superuser, the clients
-  # shop-web (future web app), shop-cli (dev scripts) and shop-import (data-import), and dev users, all imported from
+  # shop-web, shop-clerk, shop-manager (the web apps), shop-cli (dev scripts) and shop-import (data-import), and dev users, all imported from
   # keycloak/shop-realm.json on first start. Customers can sign up themselves (they get the role user); no email.
   # Development mode: its own in-container database, no TLS. The realm file is imported only into a new container,
   # so after changing it: docker compose -f docker/docker-compose.yml up -d --force-recreate keycloak
@@ -170,7 +172,7 @@ services:
       SPRING_PROFILES_ACTIVE: ${SHOP_PROFILE:-dev}
       EUREKA_URL: http://discovery-server:8761/eureka/
       REDIS_HOST: redis
-      GATEWAY_CORS_ALLOWED_ORIGINS: http://localhost:3000
+      GATEWAY_CORS_ALLOWED_ORIGINS: http://localhost:3000,http://localhost:3001,http://localhost:3002
       <<: *oauth2-env
     depends_on:
       discovery-server: { condition: service_started }
@@ -234,6 +236,34 @@ services:
       inventory-service: { condition: service_started }
       keycloak: { condition: service_healthy }
     restart: "no"
+
+  # The web apps (docs/adr/0024), built from ../frontend by Compose (nginx images, not buildpacks). Each signs in through
+  # its own Keycloak client and calls the API gateway from the browser, so both URLs are as seen from the host.
+  # Rebuild after changing an app: docker compose -f docker/docker-compose.yml up -d --build shop-web
+  shop-web:
+    image: shop/shop-web:${SHOP_IMAGE_TAG:-latest}
+    build: ../frontend/shop-web
+    ports: ["3000:8080"]
+    environment: &web-env
+      API_URL: http://localhost:8080
+      OIDC_ISSUER: http://localhost:8180/realms/shop
+      OIDC_CLIENT_ID: shop-web
+
+  shop-clerk:
+    image: shop/shop-clerk:${SHOP_IMAGE_TAG:-latest}
+    build: ../frontend/shop-clerk
+    ports: ["3001:8080"]
+    environment:
+      <<: *web-env
+      OIDC_CLIENT_ID: shop-clerk
+
+  shop-manager:
+    image: shop/shop-manager:${SHOP_IMAGE_TAG:-latest}
+    build: ../frontend/shop-manager
+    ports: ["3002:8080"]
+    environment:
+      <<: *web-env
+      OIDC_CLIENT_ID: shop-manager
 
   # kowl (Redpanda Console): browse topics, decode Avro messages, inspect schemas and consumer groups
   kowl:

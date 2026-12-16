@@ -30,6 +30,7 @@ interface OrderEntityMapper {
 
 	/** Copies the state that can change after placement onto the managed entity. Lines are immutable once placed. */
 	@Mapping(target = "customerId", ignore = true)
+	@Mapping(target = "customerName", ignore = true)
 	@Mapping(target = "placedAt", ignore = true)
 	@Mapping(target = "lines", ignore = true)
 	void copyState(Order order, @MappingTarget OrderEntity entity);

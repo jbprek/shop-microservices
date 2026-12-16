@@ -51,6 +51,8 @@ public class Order {
 	@Identity
 	private final OrderId id;
 	private final CustomerId customer;
+	/** The customer's name when the order was placed, for people reading orders; {@code null} on old orders. */
+	private final String customerName;
 	private final List<OrderLine> lines;
 	private final Instant placedAt;
 	private OrderStatus status;
@@ -65,11 +67,12 @@ public class Order {
 	 * Reconstitutes an order from its persisted state, checking its invariants. Records no events: use the
 	 * intention-revealing factory to create a new order.
 	 */
-	public Order(OrderId id, CustomerId customer, List<OrderLine> lines, Instant placedAt, OrderStatus status,
-			String closingReason, Instant closedAt) {
+	public Order(OrderId id, CustomerId customer, String customerName, List<OrderLine> lines, Instant placedAt,
+			OrderStatus status, String closingReason, Instant closedAt) {
 
 		this.id = Objects.requireNonNull(id, "Order id must not be null");
 		this.customer = Objects.requireNonNull(customer, "Customer must not be null");
+		this.customerName = customerName == null || customerName.isBlank() ? null : customerName.strip();
 		this.placedAt = Objects.requireNonNull(placedAt, "Placement time must not be null");
 		this.status = Objects.requireNonNull(status, "Status must not be null");
 		this.closingReason = closingReason;
@@ -92,7 +95,7 @@ public class Order {
 		this.lines = List.copyOf(lines);
 	}
 
-	public static Order place(CustomerId customer, List<PricedItem> items, Instant now) {
+	public static Order place(CustomerId customer, String customerName, List<PricedItem> items, Instant now) {
 
 		Objects.requireNonNull(items, "Items must not be null");
 
@@ -100,7 +103,7 @@ public class Order {
 		items.forEach(item -> byProduct.merge(item.product(), item, PricedItem::combine));
 
 		var lines = byProduct.values().stream().map(OrderLine::of).toList();
-		var order = new Order(OrderId.newId(), customer, lines, now, OrderStatus.PLACED, null, null);
+		var order = new Order(OrderId.newId(), customer, customerName, lines, now, OrderStatus.PLACED, null, null);
 		var total = order.total();
 
 		order.domainEvents.add(OrderPlaced.of(order.id.value(), customer.value(), order.orderedItems(),

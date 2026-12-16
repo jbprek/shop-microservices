@@ -1,5 +1,6 @@
 package com.example.shop.orders.adapter.in.web;
 
+import static org.springframework.http.HttpMethod.GET;
 import static org.springframework.http.HttpMethod.POST;
 
 import org.springframework.context.annotation.Bean;
@@ -21,6 +22,7 @@ class SecurityConfiguration {
 	@Bean
 	SecurityFilterChain ordersApi(HttpSecurity http, ShopSecurity shop) throws Exception {
 		return shop.resourceServer(http, rules -> rules
+				.requestMatchers(GET, "/api/orders/search").hasRole(Roles.MANAGER)
 				.requestMatchers(POST, "/api/orders").hasRole(Roles.USER)
 				.requestMatchers(POST, "/api/orders/*/complete").hasRole(Roles.MANAGER)
 				.requestMatchers("/api/orders", "/api/orders/*", "/api/orders/*/cancel")

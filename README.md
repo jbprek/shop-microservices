@@ -13,9 +13,10 @@ The [DDD modular monolith](docs/migration-from-modular-monolith.md) (products, o
 | Contracts | `shop-event-contracts` records (Published Language); **Avro** on the wire, schemas in **Confluent Schema Registry** (`shop-event-avro`) |
 | Edge | **Spring Cloud Gateway** (WebMVC, virtual threads) as single entry point: routing via **Eureka** discovery, per-client rate limiting (Redis), CORS, correlation ids ([ADR-0020](docs/adr/0020-gateway-and-discovery.md)) |
 | Security | **Keycloak** (OpenID Connect) issues JWTs; the gateway and every service are OAuth2 resource servers with the roles user, clerk, manager, superuser ([ADR-0023](docs/adr/0023-authentication-and-authorization.md)) |
+| Web apps | **Angular 22** + Angular Material 3, one app per role: customers, clerks, managers; OIDC code flow + PKCE ([ADR-0024](docs/adr/0024-web-frontends.md), [frontend/](frontend/README.md)) |
 | API docs | springdoc-openapi 3.1: Swagger UI per service, and one for all services in the gateway |
-| Container images | Built by Spring Boot with Cloud Native Buildpacks (`spring-boot:build-image`), no Dockerfile |
-| Runtime | Docker Compose in `docker/`: Confluent Kafka 8.3 (KRaft) + Schema Registry, `kafka-init` (topics + schemas), 1× Postgres, Keycloak, Eureka, gateway + Redis, kowl (Redpanda Console) |
+| Container images | Services: built by Spring Boot with Cloud Native Buildpacks (`spring-boot:build-image`), no Dockerfile. Web apps: nginx images built by Compose |
+| Runtime | Docker Compose in `docker/`: Confluent Kafka 8.3 (KRaft) + Schema Registry, `kafka-init` (topics + schemas), 1× Postgres, Keycloak, Eureka, gateway + Redis, the web apps, kowl (Redpanda Console) |
 
 ```mermaid
 flowchart LR
@@ -55,7 +56,7 @@ Requirements: Docker (with Compose), JDK 25 and Maven 3.9. Spring Boot builds th
 
 ```bash
 mvn -DskipTests spring-boot:build-image                            # builds shop/{catalog,orders,inventory}-service images
-docker compose -f docker/docker-compose.yml up -d                  # starts everything (kafka-init creates topics + registers schemas first, data-import seeds sample data)
+docker compose -f docker/docker-compose.yml up -d                  # starts everything, building the web apps the first time (kafka-init creates topics + registers schemas first, data-import seeds sample data)
 ./scripts/smoke-test.sh                                            # walks through the whole flow via the gateway: categories, product, stock, orders (needs curl + jq)
 docker compose -f docker/docker-compose.yml logs kafka-init        # topics created, schemas registered
 docker compose -f docker/docker-compose.yml logs data-import       # sample categories, products and stock imported
@@ -64,6 +65,9 @@ docker compose -f docker/docker-compose.yml down -v                # stop and re
 
 | Tool | URL |
 |---|---|
+| **Shop** for customers: browse, order, follow orders (sign in as `alice`, or sign up) | http://localhost:3000 |
+| **Clerk app**: products, categories, stock (`clara`) | http://localhost:3001 |
+| **Manager app**: order overview and search, complete / cancel, plus the clerk screens (`mike`) | http://localhost:3002 |
 | **API gateway**: all APIs, e.g. `/api/products` | http://localhost:8080 |
 | Swagger UI of all services (through the gateway) | http://localhost:8080/swagger-ui.html |
 | Keycloak: realm `shop`, users and roles (admin console: `admin` / `admin`) | http://localhost:8180 |
@@ -72,8 +76,10 @@ docker compose -f docker/docker-compose.yml down -v                # stop and re
 | Schema Registry REST API, e.g. `/subjects` | http://localhost:8085 |
 | Kafka for clients on the host | `localhost:29092` |
 
-Compose only runs images; after changing code, rebuild the image first. See
-[Build container images](docs/developer-guide.md#build-container-images).
+Compose only runs the service images; after changing code, rebuild the image first. See
+[Build container images](docs/developer-guide.md#build-container-images). The web apps are rebuilt with
+`docker compose -f docker/docker-compose.yml up -d --build shop-web` (or `shop-clerk`, `shop-manager`); to work on
+them with live reload, see [frontend/README.md](frontend/README.md).
 
 Each service is also reachable directly, without the gateway:
 
@@ -105,14 +111,15 @@ Run a single service from the IDE against the Compose infrastructure:
 ## Signing in
 
 Browsing the catalog needs no login; everything else needs a bearer token from Keycloak
-([ADR-0023](docs/adr/0023-authentication-and-authorization.md)). The dev realm has one user per role, and each
-password equals the user name:
+([ADR-0023](docs/adr/0023-authentication-and-authorization.md)). The web apps sign in through Keycloak's login page
+([ADR-0024](docs/adr/0024-web-frontends.md)). The dev realm has one user per role, and each password equals the user
+name:
 
 | User | Role | May |
 |---|---|---|
-| `alice`, `bob` | user (customer) | place orders; see and cancel **their own** orders |
-| `clara` | clerk | maintain categories, products and stock |
-| `mike` | manager | clerk + see, cancel and complete **every** order |
+| `alice`, `bob` | user (customer) | place orders; see and cancel **their own** orders ([shop](http://localhost:3000)) |
+| `clara` | clerk | maintain categories, products and stock ([clerk app](http://localhost:3001)) |
+| `mike` | manager | clerk + search, cancel and complete **every** order ([manager app](http://localhost:3002)) |
 | `sam` | superuser | everything, including the CSV imports |
 
 ```bash
@@ -121,12 +128,9 @@ TOKEN=$(curl -s -d grant_type=password -d client_id=shop-cli -d username=alice -
 curl -H "Authorization: Bearer $TOKEN" http://localhost:8080/api/orders          # alice's orders
 ```
 
-**New customers sign up themselves** on Keycloak's login page and get the `user` role straight away. Without a
-web app yet, open the
-[registration page](http://localhost:8180/realms/shop/protocol/openid-connect/registrations?client_id=shop-web&response_type=code&scope=openid&redirect_uri=http://localhost:3000/&code_challenge=E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM&code_challenge_method=S256)
-directly. It ends on `localhost:3000`, where nothing answers yet; the account exists anyway, so get a token with
-its username and password as above. Users change their own profile and password at
-http://localhost:8180/realms/shop/account. Staff accounts are created in the admin console (Users → Add user, then
+**New customers sign up themselves** with **Sign up** in the [shop](http://localhost:3000) (Keycloak's registration
+page) and get the `user` role straight away. Users change their own profile and password under **Account settings**
+in the apps (http://localhost:8180/realms/shop/account). Staff accounts are created in the admin console (Users → Add user, then
 Role mapping); remove `user` from them unless they are also customers. There is no email yet, so no verification and
 no "forgot password".
 
@@ -254,8 +258,12 @@ shop-microservices/
 ├── infrastructure/
 │   ├── discovery-server/           Eureka registry
 │   └── api-gateway/                Spring Cloud Gateway (WebMVC): routes, rate limiting, CORS, correlation ids, Swagger UI
+├── frontend/                       Angular apps, one per role (frontend/README.md)
+│   ├── shop-web/                   customers: catalog, cart, checkout, my orders (port 3000)
+│   ├── shop-clerk/                 clerks: products, categories, stock (port 3001)
+│   └── shop-manager/               managers: orders overview and search + the clerk screens (port 3002)
 ├── docker/
-│   ├── docker-compose.yml          full system; services run the images built by spring-boot:build-image
+│   ├── docker-compose.yml          full system; services run the images built by spring-boot:build-image, web apps are built here
 │   ├── kafka/kafka-init.sh         creates topics + dead-letter topics, registers the Avro schemas
 │   ├── postgres/init.sql           one schema + login role per service
 │   └── import/                     sample data (categories, products, stock), seeded by data-import
@@ -294,4 +302,5 @@ adapter/out/messaging/   @SecondaryAdapter outbox → Kafka routing, topic creat
 | [docs/configuration.md](docs/configuration.md) | Environments (dev, preprod, prod), every setting, secrets |
 | [docs/developer-guide.md](docs/developer-guide.md) | Recipes (new event, new consumer, new service), testing, troubleshooting |
 | [docs/migration-from-modular-monolith.md](docs/migration-from-modular-monolith.md) | What changed and why, mapping monolith → services |
+| [frontend/README.md](frontend/README.md) | The web apps: running, testing, building, container settings |
 | [docs/adr/](docs/adr) | Architecture Decision Records |

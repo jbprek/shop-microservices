@@ -142,8 +142,11 @@ mvn -pl services/orders-service -am -DskipTests spring-boot:build-image      # o
   `BP_JVM_VERSION` = `java.version`) is in the root `pom.xml`. The parent and the platform libraries are skipped
   (`spring-boot.build-image.skip`).
 * `docker/docker-compose.yml` runs `latest`; set `SHOP_IMAGE_TAG` to run another tag.
-* Compose does not build anything: after a code change, rebuild the image, then
+* Compose does not build the service images: after a code change, rebuild the image, then
   `docker compose -f docker/docker-compose.yml up -d <service>` to recreate the container.
+* The web apps are the exception ([ADR-0024](adr/0024-web-frontends.md)): each has a Dockerfile (Node build, nginx),
+  and Compose builds it: `docker compose -f docker/docker-compose.yml up -d --build shop-web`. See
+  [frontend/README.md](../frontend/README.md).
 
 ## Testing strategy
 
@@ -155,6 +158,7 @@ mvn -pl services/orders-service -am -DskipTests spring-boot:build-image      # o
 | Gateway | `ApiGatewayTests`, `UnavailableServiceTests`, `RedisClientRateLimiterTests` | routes, API docs, correlation id, CORS, `429`, fail-open, `503` for missing or unreachable instances – against stub services found through Spring Cloud's simple discovery client, with a mocked rate limiter (no Eureka, no Redis) |
 | Security | `ShopSecurityTests`, `ShopSecurityWebTests` (shop-security), `*SecurityTests` (each service) | role mapping and hierarchy, 401/403 problem details, deny by default; each service's access table, and orders' "own orders only" |
 | Service integration | `*ServiceIntegrationTests`, `*ImportIntegrationTests` | `@SpringBootTest` + `@EmbeddedKafka` + H2: REST in, events out; other services simulated by publishing their events |
+| Web apps | `*.spec.ts` in `frontend/*` (Vitest, `npm test -- --watch=false`) | role hierarchy and guard, token claims, API calls against `HttpTestingController`, error snackbar, cart, forms |
 | System | `scripts/smoke-test.sh` | the real thing: buildpack images run with `docker/docker-compose.yml` |
 
 Each service is tested **alone** – the other services are represented only by their events. That is what makes them
@@ -173,6 +177,8 @@ are excluded as a whole. Keep logic out of these packages – it would go untest
 | `401` with a token that looks fine | the token's `iss` differs from `OAUTH2_ISSUER_URI` (e.g. requested through another host name than `KC_HOSTNAME`), it expired (15 min in the dev realm), or the keys at `OAUTH2_JWK_SET_URI` are unreachable | the service's log at DEBUG for `org.springframework.security`; decode the token's `iss`/`exp` |
 | `403` | the token's role is too low, or the path has no rule in `SecurityConfiguration` (denied by default) | the table in [ADR-0023](adr/0023-authentication-and-authorization.md); `realm_access.roles` in the token |
 | A customer who signed up gets `403` | the account lacks the `user` role: created before registration was set up, or Keycloak still has an older realm import | the token's `realm_access.roles`; `docker compose … up -d --force-recreate keycloak` re-imports the realm (and drops signed-up users) |
+| A web app loops back to Keycloak, or Keycloak says `Invalid parameter: redirect_uri` | the app runs on another port or host than its client allows, or Keycloak still has an older realm import | the client's redirect URIs and web origins in `docker/keycloak/shop-realm.json`; re-import as above |
+| A web app's calls fail with a CORS error in the browser console (snackbar: "The shop is not reachable") | its origin is not in `GATEWAY_CORS_ALLOWED_ORIGINS`, or the gateway is down | the gateway's setting ([configuration.md](configuration.md)); `curl http://localhost:8080/actuator/health` |
 | `404` for an order that exists | it belongs to another customer (customers see only their own orders) | sign in as its customer or as a manager |
 | Order stays `PLACED` | inventory-service down, or the `OrderPlaced` never left orders | inventory logs; `event_publication` rows with `completion_date IS NULL` in the `orders` schema |
 | `Unknown product` when ordering a new product | product replica not yet updated (eventual consistency) or orders not consuming | retry after a moment; consumer group lag of `orders-service` in kowl (http://localhost:8090) |

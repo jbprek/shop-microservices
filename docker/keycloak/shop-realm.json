@@ -52,8 +52,8 @@
   "clients": [
     {
       "clientId": "shop-web",
-      "name": "Shop web app",
-      "description": "Future customer/staff web app: authorization code + PKCE",
+      "name": "Shop",
+      "description": "Customer web app (frontend/shop-web): authorization code + PKCE",
       "enabled": true,
       "publicClient": true,
       "standardFlowEnabled": true,
@@ -67,6 +67,44 @@
       "attributes": {
         "pkce.code.challenge.method": "S256",
         "post.logout.redirect.uris": "http://localhost:3000/*"
+      }
+    },
+    {
+      "clientId": "shop-clerk",
+      "name": "Shop clerk",
+      "description": "Clerk web app (frontend/shop-clerk): authorization code + PKCE",
+      "enabled": true,
+      "publicClient": true,
+      "standardFlowEnabled": true,
+      "directAccessGrantsEnabled": false,
+      "redirectUris": [
+        "http://localhost:3001/*"
+      ],
+      "webOrigins": [
+        "http://localhost:3001"
+      ],
+      "attributes": {
+        "pkce.code.challenge.method": "S256",
+        "post.logout.redirect.uris": "http://localhost:3001/*"
+      }
+    },
+    {
+      "clientId": "shop-manager",
+      "name": "Shop manager",
+      "description": "Manager web app (frontend/shop-manager): authorization code + PKCE",
+      "enabled": true,
+      "publicClient": true,
+      "standardFlowEnabled": true,
+      "directAccessGrantsEnabled": false,
+      "redirectUris": [
+        "http://localhost:3002/*"
+      ],
+      "webOrigins": [
+        "http://localhost:3002"
+      ],
+      "attributes": {
+        "pkce.code.challenge.method": "S256",
+        "post.logout.redirect.uris": "http://localhost:3002/*"
       }
     },
     {

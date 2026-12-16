@@ -17,7 +17,7 @@ kinds of callers:
 * **Keycloak issues the tokens (OpenID Connect, JWT).** Docker Compose runs it with the realm `shop`, imported from
   `docker/keycloak/shop-realm.json`. The realm holds:
   * the realm roles `user`, `clerk`, `manager` and `superuser`;
-  * the client `shop-web`: public, authorization code + PKCE, for the future web app;
+  * the client `shop-web`: public, authorization code + PKCE, for the future web app (built in ADR-0024, with `shop-clerk` and `shop-manager`);
   * the client `shop-cli`: password grant, for development scripts only;
   * the client `shop-import`: client credentials; its service account is a superuser, used by `import-data.sh`;
   * dev users, whose password is their user name.
@@ -56,6 +56,7 @@ kinds of callers:
   | `POST /api/orders` | | ✔ | | | ✔ |
   | `GET /api/orders/{id}`, `GET /api/orders`, cancel | | own orders | | all | all |
   | `POST /api/orders/{id}/complete` | | | | ✔ | ✔ |
+  | `GET /api/orders/search` (all orders, by status and customer name; ADR-0024) | | | | ✔ | ✔ |
   | `POST /api/imports/**` | | | | | ✔ |
 
 * **The customer is the caller.** `customerId` is the token's subject (`sub`), not a request field: `POST

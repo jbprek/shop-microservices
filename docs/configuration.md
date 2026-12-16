@@ -53,10 +53,24 @@ every missing one (`shop.required-settings`, checked by `platform/shop-config-ch
 | `REDIS_HOST` | ✔ | | Redis of the rate limiter |
 | `REDIS_PORT` | | 6379 | |
 | `REDIS_PASSWORD` 🔒 | | empty | empty: no authentication |
-| `GATEWAY_CORS_ALLOWED_ORIGINS` | ✔ | | comma-separated browser origins |
+| `GATEWAY_CORS_ALLOWED_ORIGINS` | ✔ | | comma-separated browser origins: the web apps' URLs (dev: `http://localhost:3000,http://localhost:3001,http://localhost:3002`) |
 | `OAUTH2_ISSUER_URI` / `OAUTH2_JWK_SET_URI` | ✔ | | as for the services |
 | `RATE_LIMIT_REPLENISH_RATE` / `RATE_LIMIT_BURST_CAPACITY` | | 20 / 40 | requests per second per client IP / at once |
 | `LOG_LEVEL_SHOP` | | INFO | |
+
+### Web apps (`frontend/*` containers)
+
+Written into the app's `config.json` when the container starts, so one image serves every environment. Both URLs are
+as the **browser** reaches them, not the container.
+
+| Setting | Required | Default | Meaning |
+|---|---|---|---|
+| `API_URL` | | http://localhost:8080 | the API gateway |
+| `OIDC_ISSUER` | | http://localhost:8180/realms/shop | the OpenID provider (Keycloak realm) |
+| `OIDC_CLIENT_ID` | | the app's name | its public client: `shop-web`, `shop-clerk` or `shop-manager` |
+
+Its origin must also be in the gateway's `GATEWAY_CORS_ALLOWED_ORIGINS` and in its Keycloak client's redirect URIs
+and web origins.
 
 ### Discovery server
 

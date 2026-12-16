@@ -52,6 +52,7 @@ class OrdersSecurityTests {
 		var result = place(Tokens.customer(customer)).exchange();
 
 		assertThat(result).hasStatus(HttpStatus.CREATED).bodyJson().extractingPath("$.customerId").isEqualTo(customer);
+		assertThat(result).bodyJson().extractingPath("$.customerName").as("preferred_username").isEqualTo(customer);
 	}
 
 	@Test
@@ -109,6 +110,44 @@ class OrdersSecurityTests {
 	}
 
 	@Test
+	void managersSearchAllOrdersByStatusAndCustomerName() throws Exception {
+
+		var first = placedOrder();
+		var second = placedOrder();
+		var someoneElses = placed(Tokens.customer("other-" + UUID.randomUUID()));
+
+		// newest first; the customer filter ignores case and matches part of the name
+		assertThat(mvc.get().with(Tokens.manager()).uri("/api/orders/search?customer={c}", customer.toUpperCase()))
+				.bodyJson().satisfies(page -> {
+					assertThat(page).extractingPath("$.content[*].id").asArray().containsExactly(second, first);
+					assertThat(page).extractingPath("$.totalElements").isEqualTo(2);
+				});
+		assertThat(mvc.get().with(Tokens.superuser()).uri("/api/orders/search?customer={c}&size=1&page=1",
+				customer.substring(3, 15))).bodyJson().satisfies(page -> {
+					assertThat(page).extractingPath("$.content[*].id").asArray().containsExactly(first);
+					assertThat(page).extractingPath("$.hasNext").isEqualTo(false);
+				});
+
+		assertThat(mvc.get().with(Tokens.manager()).uri("/api/orders/search?status=placed&size=100"))
+				.bodyJson().extractingPath("$.content[*].id").asArray().contains(first, second, someoneElses);
+		assertThat(mvc.get().with(Tokens.manager()).uri("/api/orders/search?status=COMPLETED&customer={c}", customer))
+				.bodyJson().extractingPath("$.totalElements").isEqualTo(0);
+	}
+
+	@Test
+	void searchRejectsAnUnknownStatusAndIsForManagersOnly() {
+
+		assertThat(mvc.get().with(Tokens.manager()).uri("/api/orders/search?status=LOST"))
+				.hasStatus(HttpStatus.BAD_REQUEST).bodyJson().extractingPath("$.detail")
+				.isEqualTo("Unknown order status: LOST");
+		assertThat(mvc.get().with(Tokens.manager()).uri("/api/orders/search?size=0")).hasStatus(HttpStatus.BAD_REQUEST);
+
+		assertThat(mvc.get().uri("/api/orders/search")).hasStatus(HttpStatus.UNAUTHORIZED);
+		assertThat(mvc.get().with(Tokens.customer(customer)).uri("/api/orders/search")).hasStatus(HttpStatus.FORBIDDEN);
+		assertThat(mvc.get().with(Tokens.clerk()).uri("/api/orders/search")).hasStatus(HttpStatus.FORBIDDEN);
+	}
+
+	@Test
 	void clerksHaveNoAccessToOrders() throws Exception {
 
 		var orderId = placedOrder();
@@ -120,8 +159,12 @@ class OrdersSecurityTests {
 	}
 
 	private String placedOrder() throws Exception {
+		return placed(Tokens.customer(customer));
+	}
 
-		var result = place(Tokens.customer(customer)).exchange();
+	private String placed(RequestPostProcessor caller) throws Exception {
+
+		var result = place(caller).exchange();
 		assertThat(result).hasStatus(HttpStatus.CREATED);
 
 		return JsonPath.read(result.getResponse().getContentAsString(), "$.id");

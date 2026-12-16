@@ -14,6 +14,7 @@ import java.util.UUID;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
+import jakarta.validation.constraints.PositiveOrZero;
 import jakarta.validation.constraints.NotEmpty;
 import jakarta.validation.constraints.NotNull;
 
@@ -21,6 +22,7 @@ import org.springframework.dao.OptimisticLockingFailureException;
 import org.springframework.http.ResponseEntity;
 import org.springframework.resilience.annotation.Retryable;
 import org.springframework.security.core.Authentication;
+import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationToken;
 import org.springframework.util.StringUtils;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -30,10 +32,12 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
+import com.example.platform.kernel.PageRequest;
 import com.example.platform.kernel.ResourceNotFoundException;
 import com.example.platform.security.Roles;
 import com.example.platform.security.ShopSecurity;
 import com.example.shop.orders.port.in.OrderManagement;
+import com.example.shop.orders.port.in.dto.OrderSearch;
 import com.example.shop.orders.port.in.dto.OrderView;
 import com.example.shop.orders.port.in.dto.PlaceOrderCommand;
 
@@ -70,7 +74,7 @@ class OrderController {
 	@PostMapping
 	ResponseEntity<OrderView> place(@Valid @RequestBody PlaceOrderRequest request, Authentication caller) {
 
-		var command = new PlaceOrderCommand(caller.getName(), request.items().stream()
+		var command = new PlaceOrderCommand(caller.getName(), displayName(caller), request.items().stream()
 				.map(it -> new PlaceOrderCommand.Item(it.productId(), it.quantity()))
 				.toList());
 
@@ -102,6 +106,20 @@ class OrderController {
 			throw new IllegalArgumentException("customerId is required");
 		}
 		return orders.findByCustomer(customerId);
+	}
+
+	@Operation(summary = "Search all orders",
+			description = "Every customer's orders, newest first, paged. Optionally only one status and/or customers whose "
+					+ "name contains `customer` (ignoring case). Role `manager`.")
+	@ApiErrorResponses.BadRequest
+	@GetMapping("/search")
+	PageResponse<OrderView> search(
+			@Parameter(description = "PLACED, CONFIRMED, REJECTED, CANCELLED or COMPLETED") @RequestParam(required = false) String status,
+			@Parameter(description = "Part of the customer's name") @RequestParam(required = false) String customer,
+			@Parameter(description = "Zero-based page number") @RequestParam(defaultValue = "0") @PositiveOrZero int page,
+			@Parameter(description = "Orders per page, at most " + PageRequest.MAX_SIZE)
+			@RequestParam(defaultValue = "" + PageRequest.DEFAULT_SIZE) @Min(1) @Max(PageRequest.MAX_SIZE) int size) {
+		return PageResponse.of(orders.search(new OrderSearch(status, customer), PageRequest.of(page, size)));
 	}
 
 	@Operation(summary = "Cancel an order",
@@ -143,6 +161,11 @@ class OrderController {
 			throw new ResourceNotFoundException("Order %s not found".formatted(id));
 		}
 		return order;
+	}
+
+	/** How staff see the customer: the username of the token, if it has one. */
+	private static String displayName(Authentication caller) {
+		return caller instanceof JwtAuthenticationToken jwt ? jwt.getToken().getClaimAsString("preferred_username") : null;
 	}
 
 	private boolean isManager(Authentication caller) {

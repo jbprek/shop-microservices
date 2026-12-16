@@ -3,7 +3,11 @@ package com.example.shop.orders.port.in.dto;
 import java.util.List;
 import java.util.UUID;
 
-public record PlaceOrderCommand(String customerId, List<Item> items) {
+/**
+ * @param customerId the customer's stable id (the token's subject)
+ * @param customerName how the customer is shown to staff (the username); may be {@code null}
+ */
+public record PlaceOrderCommand(String customerId, String customerName, List<Item> items) {
 
 	public PlaceOrderCommand {
 		items = items == null ? List.of() : List.copyOf(items);
