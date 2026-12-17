@@ -146,8 +146,7 @@ mvn -pl services/orders-service -am -DskipTests spring-boot:build-image      # o
   `docker compose -f docker/docker-compose.yml up -d <service>` to recreate the container.
 * The web apps are the exception ([ADR-0024](adr/0024-web-frontends.md)): each has a Dockerfile (Node build, nginx),
   and Compose builds it: `docker compose -f docker/docker-compose.yml up -d --build shop-web`. See
-  [frontend/README.md](../frontend/README.md). The React versions in `frontend-react/` work the same way, under the
-  Compose profile `react` ([ADR-0025](adr/0025-react-frontends.md)).
+  [frontend/README.md](../frontend/README.md).
 
 ## Testing strategy
 
@@ -156,10 +155,10 @@ mvn -pl services/orders-service -am -DskipTests spring-boot:build-image      # o
 | Domain unit tests | `*/domain/*Test` | invariants, state machines, allocation – no Spring, milliseconds |
 | Contract tests | `ContractSerializationTests`, `AvroRoundTripTests` | every event round-trips through JSON (outbox) and through Avro + registry (wire); `.avsc` files equal the generated schemas |
 | Architecture | `ArchitectureTests` (each service) | hexagonal, DDD, framework-free domain, Kafka/OpenAPI confinement |
-| Gateway | `ApiGatewayTests`, `UnavailableServiceTests`, `RedisClientRateLimiterTests` | routes, API docs, correlation id, CORS, `429`, fail-open, `503` for missing or unreachable instances – against stub services found through Spring Cloud's simple discovery client, with a mocked rate limiter (no Eureka, no Redis) |
+| Gateway | `ApiGatewayTests`, `FrontendRoutesTests`, `UnavailableServiceTests`, `RedisClientRateLimiterTests` | routes, web apps by host name, API docs, correlation id, CORS, `429`, fail-open, `503` for missing or unreachable instances – against stub services found through Spring Cloud's simple discovery client, with a mocked rate limiter (no Eureka, no Redis) |
 | Security | `ShopSecurityTests`, `ShopSecurityWebTests` (shop-security), `*SecurityTests` (each service) | role mapping and hierarchy, 401/403 problem details, deny by default; each service's access table, and orders' "own orders only" |
 | Service integration | `*ServiceIntegrationTests`, `*ImportIntegrationTests` | `@SpringBootTest` + `@EmbeddedKafka` + H2: REST in, events out; other services simulated by publishing their events |
-| Web apps | `*.spec.ts` in `frontend/*` (Vitest, `npm test -- --watch=false`); `*.test.js[x]` in `frontend-react/*` (Vitest + Testing Library, `npm test -- --run`) | role hierarchy and guard, token claims, API calls, error snackbar, cart, forms; the React tests also drive whole pages against a fake API |
+| Web apps | `*.test.js[x]` in `frontend/*` (Vitest + Testing Library, `npm test -- --run`) | role hierarchy and guard, token claims, API calls, error snackbar, cart, forms; whole pages driven against a fake API |
 | System | `scripts/smoke-test.sh` | the real thing: buildpack images run with `docker/docker-compose.yml` |
 
 Each service is tested **alone** – the other services are represented only by their events. That is what makes them
@@ -180,7 +179,7 @@ are excluded as a whole. Keep logic out of these packages – it would go untest
 | A customer who signed up gets `403` | the account lacks the `user` role: created before registration was set up, or Keycloak still has an older realm import | the token's `realm_access.roles`; `docker compose … up -d --force-recreate keycloak` re-imports the realm (and drops signed-up users) |
 | A web app loops back to Keycloak, or Keycloak says `Invalid parameter: redirect_uri` | the app runs on another port or host than its client allows, or Keycloak still has an older realm import | the client's redirect URIs and web origins in `docker/keycloak/shop-realm.json`; re-import as above |
 | A web app's calls fail with a CORS error in the browser console (snackbar: "The shop is not reachable") | its origin is not in `GATEWAY_CORS_ALLOWED_ORIGINS`, or the gateway is down | the gateway's setting ([configuration.md](configuration.md)); `curl http://localhost:9090/actuator/health` |
-| `shop.localhost:9090` (or `clerk.`, `manager.`) does not open, or answers `503` | the client does not resolve `*.localhost`, the React containers are not running (`--profile react`), or `GATEWAY_FRONTENDS` lacks the host; right after an app's container restarts, give it a little while | `curl --resolve shop.localhost:9090:127.0.0.1 http://shop.localhost:9090/`; the gateway log names the unavailable web app |
+| `shop.localhost:9090` (or `clerk.`, `manager.`) does not open, or answers `503` | the client does not resolve `*.localhost`, the app's container is not running, or `GATEWAY_FRONTENDS` lacks the host; right after an app's container restarts, give it a little while | `curl --resolve shop.localhost:9090:127.0.0.1 http://shop.localhost:9090/`; the gateway log names the unavailable web app |
 | `404` for an order that exists | it belongs to another customer (customers see only their own orders) | sign in as its customer or as a manager |
 | Order stays `PLACED` | inventory-service down, or the `OrderPlaced` never left orders | inventory logs; `event_publication` rows with `completion_date IS NULL` in the `orders` schema |
 | `Unknown product` when ordering a new product | product replica not yet updated (eventual consistency) or orders not consuming | retry after a moment; consumer group lag of `orders-service` in kowl (http://localhost:8090) |

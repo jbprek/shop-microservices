@@ -7,15 +7,14 @@
 #
 #   mvn -DskipTests spring-boot:build-image                              # build shop/<service>:latest images
 #   docker compose -f docker/docker-compose.yml up -d                    # start (builds the web apps the first time)
-#   docker compose -f docker/docker-compose.yml --profile react up -d    # also the React versions of the web apps
 #   ./scripts/smoke-test.sh                                              # walk through the whole flow
 #   docker compose -f docker/docker-compose.yml logs kafka-init          # topics created, schemas registered
 #   docker compose -f docker/docker-compose.yml logs data-import         # sample data from docker/import imported
 #   docker compose -f docker/docker-compose.yml down -v                  # stop and delete data
 #
-# Host ports: web apps http://localhost:3000 (customers), :3001 (clerks), :3002 (managers); their React versions
-# :3010, :3011, :3012 with --profile react, and through the gateway (docs/adr/0026) at http://shop.localhost:9090,
-# http://clerk.localhost:9090, http://manager.localhost:9090,
+# Host ports: web apps through the gateway (docs/adr/0026) at http://shop.localhost:9090 (customers),
+# http://clerk.localhost:9090 (clerks), http://manager.localhost:9090 (managers), directly at http://localhost:3000,
+# :3001, :3002,
 # API gateway http://localhost:9090 (API + Swagger UI of all services), Eureka http://localhost:8761,
 # Kafka localhost:29092, Schema Registry http://localhost:8085, kowl http://localhost:8090,
 # services directly 8081-8083, Postgres localhost:5433 (database shop),
@@ -123,8 +122,9 @@ services:
       retries: 10
 
   # Logins and tokens (docs/adr/0023): realm "shop" with the roles user, clerk, manager, superuser, the clients
-  # shop-web, shop-clerk, shop-manager (the web apps; *-react for their React versions), shop-cli (dev scripts) and shop-import (data-import), and dev users, all imported from
-  # keycloak/shop-realm.json on first start. Customers can sign up themselves (they get the role user); no email.
+  # shop-web, shop-clerk, shop-manager (the web apps), shop-cli (dev scripts) and shop-import (data-import), and dev
+  # users, all imported from keycloak/shop-realm.json on first start. Customers can sign up themselves (they get the
+  # role user); no email.
   # Development mode: its own in-container database, no TLS. The realm file is imported only into a new container,
   # so after changing it: docker compose -f docker/docker-compose.yml up -d --force-recreate keycloak
   # (this also drops users who signed up).
@@ -177,13 +177,12 @@ services:
       REDIS_HOST: redis
       GATEWAY_CORS_ALLOWED_ORIGINS: >-
         http://localhost:3000,http://localhost:3001,http://localhost:3002,
-        http://localhost:3010,http://localhost:3011,http://localhost:3012,
         http://shop.localhost:9090,http://clerk.localhost:9090,http://manager.localhost:9090
-      # The React apps by host name (docs/adr/0026); their containers run with --profile react, else these hosts get 503
+      # The web apps by host name (docs/adr/0026)
       GATEWAY_FRONTENDS: >-
-        shop.localhost=http://shop-web-react:8080,
-        clerk.localhost=http://shop-clerk-react:8080,
-        manager.localhost=http://shop-manager-react:8080
+        shop.localhost=http://shop-web:8080,
+        clerk.localhost=http://shop-clerk:8080,
+        manager.localhost=http://shop-manager:8080
       <<: *oauth2-env
     depends_on:
       discovery-server: { condition: service_started }
@@ -275,35 +274,6 @@ services:
     environment:
       <<: *web-env
       OIDC_CLIENT_ID: shop-manager
-
-  # The React versions of the web apps (docs/adr/0025): same screens, own ports and Keycloak clients. Only started
-  # with the profile: docker compose -f docker/docker-compose.yml --profile react up -d
-  shop-web-react:
-    image: shop/shop-web-react:${SHOP_IMAGE_TAG:-latest}
-    build: ../frontend-react/shop-web
-    profiles: [react]
-    ports: ["3010:8080"]
-    environment:
-      <<: *web-env
-      OIDC_CLIENT_ID: shop-web-react
-
-  shop-clerk-react:
-    image: shop/shop-clerk-react:${SHOP_IMAGE_TAG:-latest}
-    build: ../frontend-react/shop-clerk
-    profiles: [react]
-    ports: ["3011:8080"]
-    environment:
-      <<: *web-env
-      OIDC_CLIENT_ID: shop-clerk-react
-
-  shop-manager-react:
-    image: shop/shop-manager-react:${SHOP_IMAGE_TAG:-latest}
-    build: ../frontend-react/shop-manager
-    profiles: [react]
-    ports: ["3012:8080"]
-    environment:
-      <<: *web-env
-      OIDC_CLIENT_ID: shop-manager-react
 
   # kowl (Redpanda Console): browse topics, decode Avro messages, inspect schemas and consumer groups
   kowl:

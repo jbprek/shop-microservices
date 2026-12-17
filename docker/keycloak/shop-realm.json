@@ -59,14 +59,16 @@
       "standardFlowEnabled": true,
       "directAccessGrantsEnabled": false,
       "redirectUris": [
-        "http://localhost:3000/*"
+        "http://localhost:3000/*",
+        "http://shop.localhost:9090/*"
       ],
       "webOrigins": [
-        "http://localhost:3000"
+        "http://localhost:3000",
+        "http://shop.localhost:9090"
       ],
       "attributes": {
         "pkce.code.challenge.method": "S256",
-        "post.logout.redirect.uris": "http://localhost:3000/*"
+        "post.logout.redirect.uris": "http://localhost:3000/*##http://shop.localhost:9090/*"
       }
     },
     {
@@ -78,14 +80,16 @@
       "standardFlowEnabled": true,
       "directAccessGrantsEnabled": false,
       "redirectUris": [
-        "http://localhost:3001/*"
+        "http://localhost:3001/*",
+        "http://clerk.localhost:9090/*"
       ],
       "webOrigins": [
-        "http://localhost:3001"
+        "http://localhost:3001",
+        "http://clerk.localhost:9090"
       ],
       "attributes": {
         "pkce.code.challenge.method": "S256",
-        "post.logout.redirect.uris": "http://localhost:3001/*"
+        "post.logout.redirect.uris": "http://localhost:3001/*##http://clerk.localhost:9090/*"
       }
     },
     {
@@ -97,77 +101,16 @@
       "standardFlowEnabled": true,
       "directAccessGrantsEnabled": false,
       "redirectUris": [
-        "http://localhost:3002/*"
-      ],
-      "webOrigins": [
-        "http://localhost:3002"
-      ],
-      "attributes": {
-        "pkce.code.challenge.method": "S256",
-        "post.logout.redirect.uris": "http://localhost:3002/*"
-      }
-    },
-    {
-      "clientId": "shop-web-react",
-      "name": "Shop (React)",
-      "description": "Customer web app, React version (frontend-react/shop-web): authorization code + PKCE",
-      "enabled": true,
-      "publicClient": true,
-      "standardFlowEnabled": true,
-      "directAccessGrantsEnabled": false,
-      "redirectUris": [
-        "http://localhost:3010/*",
-        "http://shop.localhost:9090/*"
-      ],
-      "webOrigins": [
-        "http://localhost:3010",
-        "http://shop.localhost:9090"
-      ],
-      "attributes": {
-        "pkce.code.challenge.method": "S256",
-        "post.logout.redirect.uris": "http://localhost:3010/*##http://shop.localhost:9090/*"
-      }
-    },
-    {
-      "clientId": "shop-clerk-react",
-      "name": "Shop clerk (React)",
-      "description": "Clerk web app, React version (frontend-react/shop-clerk): authorization code + PKCE",
-      "enabled": true,
-      "publicClient": true,
-      "standardFlowEnabled": true,
-      "directAccessGrantsEnabled": false,
-      "redirectUris": [
-        "http://localhost:3011/*",
-        "http://clerk.localhost:9090/*"
-      ],
-      "webOrigins": [
-        "http://localhost:3011",
-        "http://clerk.localhost:9090"
-      ],
-      "attributes": {
-        "pkce.code.challenge.method": "S256",
-        "post.logout.redirect.uris": "http://localhost:3011/*##http://clerk.localhost:9090/*"
-      }
-    },
-    {
-      "clientId": "shop-manager-react",
-      "name": "Shop manager (React)",
-      "description": "Manager web app, React version (frontend-react/shop-manager): authorization code + PKCE",
-      "enabled": true,
-      "publicClient": true,
-      "standardFlowEnabled": true,
-      "directAccessGrantsEnabled": false,
-      "redirectUris": [
-        "http://localhost:3012/*",
+        "http://localhost:3002/*",
         "http://manager.localhost:9090/*"
       ],
       "webOrigins": [
-        "http://localhost:3012",
+        "http://localhost:3002",
         "http://manager.localhost:9090"
       ],
       "attributes": {
         "pkce.code.challenge.method": "S256",
-        "post.logout.redirect.uris": "http://localhost:3012/*##http://manager.localhost:9090/*"
+        "post.logout.redirect.uris": "http://localhost:3002/*##http://manager.localhost:9090/*"
       }
     },
     {

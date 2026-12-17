@@ -11,7 +11,7 @@ import org.springframework.util.StringUtils;
 
 /**
  * The web apps the gateway serves, by host name (docs/adr/0026): {@code GATEWAY_FRONTENDS}, a comma-separated list
- * of {@code host=url}, e.g. {@code shop.localhost=http://shop-web-react:8080}. A request whose {@code Host} (without
+ * of {@code host=url}, e.g. {@code shop.localhost=http://shop-web:8080}. A request whose {@code Host} (without
  * port) is one of them, and whose path is not the API's, goes to that app. Empty: the gateway serves no web apps.
  */
 @Component

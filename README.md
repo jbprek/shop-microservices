@@ -13,7 +13,7 @@ The [DDD modular monolith](docs/migration-from-modular-monolith.md) (products, o
 | Contracts | `shop-event-contracts` records (Published Language); **Avro** on the wire, schemas in **Confluent Schema Registry** (`shop-event-avro`) |
 | Edge | **Spring Cloud Gateway** (WebMVC, virtual threads) as single entry point: routing via **Eureka** discovery, per-client rate limiting (Redis), CORS, correlation ids ([ADR-0020](docs/adr/0020-gateway-and-discovery.md)) |
 | Security | **Keycloak** (OpenID Connect) issues JWTs; the gateway and every service are OAuth2 resource servers with the roles user, clerk, manager, superuser ([ADR-0023](docs/adr/0023-authentication-and-authorization.md)) |
-| Web apps | **Angular 22** + Angular Material 3, one app per role: customers, clerks, managers; OIDC code flow + PKCE ([ADR-0024](docs/adr/0024-web-frontends.md), [frontend/](frontend/README.md)). The same apps in **React** + MUI (plain JavaScript), alongside ([ADR-0025](docs/adr/0025-react-frontends.md), [frontend-react/](frontend-react/README.md)) |
+| Web apps | **React** + MUI in plain JavaScript (Vite), one app per role: customers, clerks, managers; OIDC code flow + PKCE; served through the gateway by host name ([ADR-0024](docs/adr/0024-web-frontends.md), [ADR-0026](docs/adr/0026-web-apps-through-the-gateway.md), [frontend/](frontend/README.md)) |
 | API docs | springdoc-openapi 3.1: Swagger UI per service, and one for all services in the gateway |
 | Container images | Services: built by Spring Boot with Cloud Native Buildpacks (`spring-boot:build-image`), no Dockerfile. Web apps: nginx images built by Compose |
 | Runtime | Docker Compose in `docker/`: Confluent Kafka 8.3 (KRaft) + Schema Registry, `kafka-init` (topics + schemas), 1× Postgres, Keycloak, Eureka, gateway + Redis, the web apps, kowl (Redpanda Console) |
@@ -65,10 +65,9 @@ docker compose -f docker/docker-compose.yml down -v                # stop and re
 
 | Tool | URL |
 |---|---|
-| **Shop** for customers: browse, order, follow orders (sign in as `alice`, or sign up) | http://localhost:3000 |
-| **Clerk app**: products, categories, stock (`clara`) | http://localhost:3001 |
-| **Manager app**: order overview and search, complete / cancel, plus the clerk screens (`mike`) | http://localhost:3002 |
-| The same three apps in React (start with `--profile react`), through the gateway ([ADR-0026](docs/adr/0026-web-apps-through-the-gateway.md)) | http://shop.localhost:9090, http://clerk.localhost:9090, http://manager.localhost:9090 (directly: http://localhost:3010, :3011, :3012) |
+| **Shop** for customers: browse, order, follow orders (sign in as `alice`, or sign up) | http://shop.localhost:9090 (directly: http://localhost:3000) |
+| **Clerk app**: products, categories, stock (`clara`) | http://clerk.localhost:9090 (directly: http://localhost:3001) |
+| **Manager app**: order overview and search, complete / cancel, plus the clerk screens (`mike`) | http://manager.localhost:9090 (directly: http://localhost:3002) |
 | **API gateway**: all APIs, e.g. `/api/products` | http://localhost:9090 |
 | Swagger UI of all services (through the gateway) | http://localhost:9090/swagger-ui.html |
 | Keycloak: realm `shop`, users and roles (admin console: `admin` / `admin`) | http://localhost:8180 |
@@ -80,8 +79,8 @@ docker compose -f docker/docker-compose.yml down -v                # stop and re
 Compose only runs the service images; after changing code, rebuild the image first. See
 [Build container images](docs/developer-guide.md#build-container-images). The web apps are rebuilt with
 `docker compose -f docker/docker-compose.yml up -d --build shop-web` (or `shop-clerk`, `shop-manager`); to work on
-them with live reload, see [frontend/README.md](frontend/README.md). The React versions start with
-`docker compose -f docker/docker-compose.yml --profile react up -d` ([frontend-react/README.md](frontend-react/README.md)).
+them with live reload, see [frontend/README.md](frontend/README.md). The web apps are served through the gateway by
+host name ([ADR-0026](docs/adr/0026-web-apps-through-the-gateway.md)); browsers resolve `*.localhost` without setup.
 
 Each service is also reachable directly, without the gateway:
 
@@ -119,9 +118,9 @@ name:
 
 | User | Role | May |
 |---|---|---|
-| `alice`, `bob` | user (customer) | place orders; see and cancel **their own** orders ([shop](http://localhost:3000)) |
-| `clara` | clerk | maintain categories, products and stock ([clerk app](http://localhost:3001)) |
-| `mike` | manager | clerk + search, cancel and complete **every** order ([manager app](http://localhost:3002)) |
+| `alice`, `bob` | user (customer) | place orders; see and cancel **their own** orders ([shop](http://shop.localhost:9090)) |
+| `clara` | clerk | maintain categories, products and stock ([clerk app](http://clerk.localhost:9090)) |
+| `mike` | manager | clerk + search, cancel and complete **every** order ([manager app](http://manager.localhost:9090)) |
 | `sam` | superuser | everything, including the CSV imports |
 
 ```bash
@@ -130,7 +129,7 @@ TOKEN=$(curl -s -d grant_type=password -d client_id=shop-cli -d username=alice -
 curl -H "Authorization: Bearer $TOKEN" http://localhost:9090/api/orders          # alice's orders
 ```
 
-**New customers sign up themselves** with **Sign up** in the [shop](http://localhost:3000) (Keycloak's registration
+**New customers sign up themselves** with **Sign up** in the [shop](http://shop.localhost:9090) (Keycloak's registration
 page) and get the `user` role straight away. Users change their own profile and password under **Account settings**
 in the apps (http://localhost:8180/realms/shop/account). Staff accounts are created in the admin console (Users → Add user, then
 Role mapping); remove `user` from them unless they are also customers. There is no email yet, so no verification and
@@ -260,11 +259,10 @@ shop-microservices/
 ├── infrastructure/
 │   ├── discovery-server/           Eureka registry
 │   └── api-gateway/                Spring Cloud Gateway (WebMVC): routes, rate limiting, CORS, correlation ids, Swagger UI
-├── frontend/                       Angular apps, one per role (frontend/README.md)
+├── frontend/                       React web apps, one per role (frontend/README.md)
 │   ├── shop-web/                   customers: catalog, cart, checkout, my orders (port 3000)
 │   ├── shop-clerk/                 clerks: products, categories, stock (port 3001)
 │   └── shop-manager/               managers: orders overview and search + the clerk screens (port 3002)
-├── frontend-react/                 the same three apps in React + MUI, ports 3010-3012 (frontend-react/README.md)
 ├── docker/
 │   ├── docker-compose.yml          full system; services run the images built by spring-boot:build-image, web apps are built here
 │   ├── kafka/kafka-init.sh         creates topics + dead-letter topics, registers the Avro schemas
@@ -306,5 +304,4 @@ adapter/out/messaging/   @SecondaryAdapter outbox → Kafka routing, topic creat
 | [docs/developer-guide.md](docs/developer-guide.md) | Recipes (new event, new consumer, new service), testing, troubleshooting |
 | [docs/migration-from-modular-monolith.md](docs/migration-from-modular-monolith.md) | What changed and why, mapping monolith → services |
 | [frontend/README.md](frontend/README.md) | The web apps: running, testing, building, container settings |
-| [frontend-react/README.md](frontend-react/README.md) | The React versions of the web apps |
 | [docs/adr/](docs/adr) | Architecture Decision Records |
